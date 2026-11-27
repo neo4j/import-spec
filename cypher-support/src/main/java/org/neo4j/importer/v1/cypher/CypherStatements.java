@@ -27,17 +27,13 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.neo4j.cypherdsl.core.Cypher;
 import org.neo4j.cypherdsl.support.schema_name.SchemaNames;
 import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.config.Features;
 import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
-import org.neo4j.importer.v1.targets.EntityTarget;
-import org.neo4j.importer.v1.targets.NodeTarget;
-import org.neo4j.importer.v1.targets.PropertyMapping;
-import org.neo4j.importer.v1.targets.PropertyType;
-import org.neo4j.importer.v1.targets.PropertyTypeName;
-import org.neo4j.importer.v1.targets.RelationshipTarget;
+import org.neo4j.importer.v1.targets.*;
 
 /**
  * CypherStatements provides support for the generation
@@ -272,39 +268,31 @@ public class CypherStatements {
     }
 
     private static void generateNodeConstraints(List<String> statements, NodeTarget node) {
-        // TYPE CONSTRAINT
-        for (var c : node.getSchema().getTypeConstraints()) {
-            var property = find(node, c.getProperty());
-            assert property != null;
+        for (NodeTypeConstraint nodeTypeConstraint : node.getSchema().getTypeConstraints()) {
+            var property = findPropertyMapping(node, nodeTypeConstraint.getProperty());
+            assert property != null; // implied truth from import spec validator
             var propertyType = property.getTargetPropertyType();
 
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + nodeConstraintPattern(c.getLabel())
+            statements.add(createNodeConstraintPattern(nodeTypeConstraint.getName(), nodeTypeConstraint.getLabel())
                     + constraintProperty("n", property.getTargetProperty())
                     + isType(propertyType.getName(), propertyType));
         }
 
-        // KEY CONSTRAINT
-        for (var c : node.getSchema().getKeyConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + nodeConstraintPattern(c.getLabel())
+        for (NodeKeyConstraint c : node.getSchema().getKeyConstraints()) {
+            statements.add(createNodeConstraintPattern(c.getName(), c.getLabel())
                     + constraintProperties("n", c.getProperties())
                     + isKey("NODE")
                     + constraintOptions(c.getOptions()));
         }
 
-        // EXIST CONSTRAINT
-        for (var c : node.getSchema().getExistenceConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + nodeConstraintPattern(c.getLabel())
+        for (NodeExistenceConstraint c : node.getSchema().getExistenceConstraints()) {
+            statements.add(createNodeConstraintPattern(c.getName(), c.getLabel())
                     + constraintProperty("n", c.getProperty())
                     + isNotNull);
         }
 
-        // UNIQUE CONSTRAINT
-        for (var c : node.getSchema().getUniqueConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + nodeConstraintPattern(c.getLabel())
+        for (NodeUniqueConstraint c : node.getSchema().getUniqueConstraints()) {
+            statements.add(createNodeConstraintPattern(c.getName(), c.getLabel())
                     + constraintProperties("n", c.getProperties())
                     + isUnique
                     + constraintOptions(c.getOptions()));
@@ -312,46 +300,38 @@ public class CypherStatements {
     }
 
     private static void generateRelationshipConstraints(List<String> statements, RelationshipTarget relationship) {
-        // TYPE CONSTRAINT
-        for (var c : relationship.getSchema().getTypeConstraints()) {
-            var property = find(relationship, c.getProperty());
-            assert property != null;
+        for (RelationshipTypeConstraint c : relationship.getSchema().getTypeConstraints()) {
+            var property = findPropertyMapping(relationship, c.getProperty());
+            assert property != null; // implied truth from import spec validator
             var propertyType = property.getTargetPropertyType();
 
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + relationshipConstraintPattern(relationship.getType())
+            statements.add(createRelationshipConstraintPattern(c.getName(), relationship.getType())
                     + constraintProperty("r", property.getTargetProperty())
                     + isType(propertyType.getName(), propertyType));
         }
 
-        // KEY CONSTRAINT
-        for (var c : relationship.getSchema().getKeyConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + relationshipConstraintPattern(relationship.getType())
+        for (RelationshipKeyConstraint c : relationship.getSchema().getKeyConstraints()) {
+            statements.add(createRelationshipConstraintPattern(c.getName(), relationship.getType())
                     + constraintProperties("r", c.getProperties())
                     + isKey("RELATIONSHIP")
                     + constraintOptions(c.getOptions()));
         }
 
-        // EXIST CONSTRAINT
-        for (var c : relationship.getSchema().getExistenceConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + relationshipConstraintPattern(relationship.getType())
+        for (RelationshipExistenceConstraint c : relationship.getSchema().getExistenceConstraints()) {
+            statements.add(createRelationshipConstraintPattern(c.getName(), relationship.getType())
                     + constraintProperty("r", c.getProperty())
                     + isNotNull);
         }
 
-        // UNIQUE CONSTRAINT
-        for (var c : relationship.getSchema().getUniqueConstraints()) {
-            statements.add("CREATE CONSTRAINT " + sanitize(c.getName())
-                    + relationshipConstraintPattern(relationship.getType())
+        for (RelationshipUniqueConstraint c : relationship.getSchema().getUniqueConstraints()) {
+            statements.add(createRelationshipConstraintPattern(c.getName(), relationship.getType())
                     + constraintProperties("r", c.getProperties())
                     + isUnique
                     + constraintOptions(c.getOptions()));
         }
     }
 
-    private static PropertyMapping find(EntityTarget entity, String property) {
+    private static PropertyMapping findPropertyMapping(EntityTarget entity, String property) {
         for (int i = 0; i < entity.getProperties().size(); i++) {
             if (entity.getProperties().get(i).getTargetProperty().equals(property)) {
                 return entity.getProperties().get(i);
@@ -360,14 +340,12 @@ public class CypherStatements {
         return null;
     }
 
-    // (n:<label>)
-    private static String nodeConstraintPattern(String label) {
-        return " IF NOT EXISTS FOR (n:" + sanitize(label) + ") REQUIRE ";
+    private static String createNodeConstraintPattern(String name, String label) {
+        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR (n:" + sanitize(label) + ") REQUIRE ";
     }
 
-    // ()-[r:<type>]-()
-    private static String relationshipConstraintPattern(String type) {
-        return " IF NOT EXISTS FOR ()-[r:" + sanitize(type) + "]-() REQUIRE ";
+    private static String createRelationshipConstraintPattern(String name, String type) {
+        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR ()-[r:" + sanitize(type) + "]-() REQUIRE ";
     }
 
     private static String constraintProperty(String on, String property) {
@@ -375,7 +353,7 @@ public class CypherStatements {
     }
 
     private static String constraintProperties(String on, List<String> properties) {
-        StringBuilder sb = new StringBuilder("(");
+        var sb = new StringBuilder("(");
 
         for (int i = 0; i < properties.size(); i++) {
             sb.append(constraintProperty(on, properties.get(i)));
@@ -387,7 +365,6 @@ public class CypherStatements {
         return sb.append(")").toString();
     }
 
-    // IS :: <type>
     private static String isType(PropertyTypeName typeName, PropertyType propertyType) {
         String t;
         if (typeName.isVector()) {
@@ -399,9 +376,8 @@ public class CypherStatements {
         return " IS :: " + t;
     }
 
-    // IS <key> KEY
-    private static String isKey(String kType) {
-        return " IS " + kType + " KEY";
+    private static String isKey(String keyConstraintType) {
+        return " IS " + keyConstraintType + " KEY";
     }
 
     private static final String isUnique = " IS UNIQUE";
@@ -413,25 +389,7 @@ public class CypherStatements {
             return "";
         }
 
-        var sb = new StringBuilder(" OPTIONS { ");
-        var separator = "";
-
-        for (var entry : options.entrySet()) {
-            sb.append(separator).append(entry.getKey()).append(": ");
-
-            if (entry.getValue() instanceof String) {
-                var value = (String) entry.getValue();
-                sb.append('\'')
-                        .append(value.replace("\\", "\\\\").replace("'", "\\'"))
-                        .append('\'');
-            } else {
-                sb.append(entry.getValue());
-            }
-
-            separator = ", ";
-        }
-
-        return sb.append(" }").toString();
+        return " OPTIONS " + Cypher.literalOf(options).asString();
     }
 
     private static String sanitize(String s) {
