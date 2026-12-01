@@ -337,13 +337,12 @@ public class CypherStatements {
     }
 
     private static PropertyMapping findPropertyMapping(EntityTarget entity, String property) {
-        for (int i = 0; i < entity.getProperties().size(); i++) {
-            if (entity.getProperties().get(i).getTargetProperty().equals(property)) {
-                return entity.getProperties().get(i);
-            }
-        }
-        // because if spec validation this should never happen in a valid spec
-        throw new IllegalArgumentException("Property " + property + " not found in entity " + entity);
+        return entity.getProperties().stream()
+            .filter(mapping -> mapping.getTargetProperty().equals(property))
+            .findFirst()
+            // because if spec validation this should never happen in a valid spec
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Property " + property + " not found in entity " + entity));
     }
 
     private static String createNodeConstraintPattern(String variable, String name, String label) {
