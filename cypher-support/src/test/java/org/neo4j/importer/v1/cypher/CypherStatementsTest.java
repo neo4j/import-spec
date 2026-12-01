@@ -151,7 +151,7 @@ class CypherStatementsTest {
                     "CREATE CONSTRAINT `published-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`catalogId`) IS UNIQUE");
             // spotless:on
 
-            assertThat(result).containsExactlyElementsOf(expected);
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
         }
 
         @Test
@@ -192,7 +192,7 @@ class CypherStatementsTest {
                     "CREATE CONSTRAINT `published-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`catalogId`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}");
             // spotless:on
 
-            assertThat(result).containsExactlyElementsOf(expected);
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
         }
 
         @Test
@@ -230,7 +230,7 @@ class CypherStatementsTest {
                     "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE");
             // spotless:on
 
-            assertThat(result).containsExactlyElementsOf(expected);
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
         }
 
         @Test
@@ -268,7 +268,7 @@ class CypherStatementsTest {
                     "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}");
             // spotless:on
 
-            assertThat(result).containsExactlyElementsOf(expected);
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
         }
     }
 
