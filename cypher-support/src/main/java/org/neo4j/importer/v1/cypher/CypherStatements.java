@@ -338,19 +338,21 @@ public class CypherStatements {
 
     private static PropertyMapping findPropertyMapping(EntityTarget entity, String property) {
         return entity.getProperties().stream()
-            .filter(mapping -> mapping.getTargetProperty().equals(property))
-            .findFirst()
-            // because if spec validation this should never happen in a valid spec
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Property " + property + " not found in entity " + entity));
+                .filter(mapping -> mapping.getTargetProperty().equals(property))
+                .findFirst()
+                // because if spec validation this should never happen in a valid spec
+                .orElseThrow(
+                        () -> new IllegalArgumentException("Property " + property + " not found in entity " + entity));
     }
 
     private static String createNodeConstraintPattern(String variable, String name, String label) {
-        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR (" + variable + ":" + sanitize(label) + ") REQUIRE ";
+        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR (" + variable + ":" + sanitize(label)
+                + ") REQUIRE ";
     }
 
     private static String createRelationshipConstraintPattern(String variable, String name, String type) {
-        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR ()-[" + variable + ":" + sanitize(type) + "]-() REQUIRE ";
+        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR ()-[" + variable + ":" + sanitize(type)
+                + "]-() REQUIRE ";
     }
 
     private static String constraintProperty(String on, String property) {
@@ -398,6 +400,7 @@ public class CypherStatements {
     }
 
     private static String sanitize(String s) {
-        return SchemaNames.sanitize(s, true).orElseThrow(() -> new IllegalArgumentException("Invalid schema name: " + s));
+        return SchemaNames.sanitize(s, true)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid schema name: " + s));
     }
 }
