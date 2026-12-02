@@ -33,7 +33,12 @@ import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.config.Features;
 import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
-import org.neo4j.importer.v1.targets.*;
+import org.neo4j.importer.v1.targets.EntityTarget;
+import org.neo4j.importer.v1.targets.NodeTarget;
+import org.neo4j.importer.v1.targets.PropertyMapping;
+import org.neo4j.importer.v1.targets.PropertyType;
+import org.neo4j.importer.v1.targets.PropertyTypeName;
+import org.neo4j.importer.v1.targets.RelationshipTarget;
 
 /**
  * CypherStatements provides support for the generation
@@ -256,20 +261,14 @@ public class CypherStatements {
      */
     public static List<String> generateConstraints(ImportSpecification spec) {
         List<String> statements = new ArrayList<>();
-        var nodes = spec.getTargets().getNodes();
-        var relationships = spec.getTargets().getRelationships();
 
-        for (var node : nodes) {
-            if (node.isActive()) {
-                generateNodeConstraints(statements, node);
-            }
-        }
+        spec.getTargets().getNodes().stream()
+                .filter(NodeTarget::isActive)
+                .forEach(node -> generateNodeConstraints(statements, node));
 
-        for (var relationship : relationships) {
-            if (relationship.isActive()) {
-                generateRelationshipConstraints(statements, relationship);
-            }
-        }
+        spec.getTargets().getRelationships().stream()
+                .filter(RelationshipTarget::isActive)
+                .forEach(relationship -> generateRelationshipConstraints(statements, relationship));
 
         return statements;
     }
@@ -392,7 +391,7 @@ public class CypherStatements {
     private static final String isNotNull = " IS NOT NULL";
 
     private static String constraintOptions(Map<String, Object> options) {
-        if (options == null || options.isEmpty()) {
+        if (options.isEmpty()) {
             return "";
         }
 
