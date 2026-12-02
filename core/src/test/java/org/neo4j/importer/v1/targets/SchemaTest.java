@@ -45,6 +45,37 @@ class SchemaTest {
     }
 
     @Nested
+    class NodeIndexTest {
+        @Test
+        void returns_no_options_for_text_index_when_not_defined() {
+            var nodeIndex = new NodeTextIndex("index", "Object", "property1", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_full_text_index_when_not_defined() {
+            var nodeIndex = new NodeFullTextIndex("index", List.of("Object"), List.of("property2"), NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_point_index_when_not_defined() {
+            var nodeIndex = new NodePointIndex("index", "Object", "property3", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_vector_index_when_not_defined() {
+            var nodeIndex = new NodeVectorIndex("index", "Object", "property4", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+    }
+
+    @Nested
     class RelationshipConstraintTest {
         @Test
         void returns_no_options_for_key_constraint_when_not_defined() {
@@ -58,6 +89,37 @@ class SchemaTest {
             var uniqueConstraint = new RelationshipUniqueConstraint("key", List.of("property2"), NO_OPTIONS);
 
             assertThat(uniqueConstraint.getOptions()).isEmpty();
+        }
+    }
+
+    @Nested
+    class RelationshipIndexTest {
+        @Test
+        void returns_no_options_for_text_index_when_not_defined() {
+            var nodeIndex = new RelationshipTextIndex("index", "property1", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_full_text_index_when_not_defined() {
+            var nodeIndex = new RelationshipFullTextIndex("index", List.of("property2"), NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_point_index_when_not_defined() {
+            var nodeIndex = new RelationshipPointIndex("index", "property3", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
+        }
+
+        @Test
+        void returns_no_options_for_vector_index_when_not_defined() {
+            var nodeIndex = new RelationshipVectorIndex("index", "property4", NO_OPTIONS);
+
+            assertThat(nodeIndex.getOptions()).isEmpty();
         }
     }
 }
