@@ -48,6 +48,9 @@ public class NodeTextIndex extends Index {
     }
 
     public Map<String, Object> getOptions() {
+        if (options == null) {
+            return Map.of();
+        }
         return options;
     }
 
