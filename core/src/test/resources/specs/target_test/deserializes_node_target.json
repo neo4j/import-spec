@@ -48,6 +48,11 @@
                 "label": "Label1",
                 "properties": ["property3"],
                 "options": {"indexProvider": "range-1.0"}
+            },
+            {
+                "name": "unique_constraint_2",
+                "label": "Label2",
+                "properties": ["property4"]
             }
         ],
         "existence_constraints": [

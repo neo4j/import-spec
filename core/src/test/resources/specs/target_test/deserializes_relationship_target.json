@@ -44,7 +44,8 @@
             {"name": "key_constraint_2", "properties": ["property2"], "options": {"indexProvider": "range-1.0"}}
         ],
         "unique_constraints": [
-            {"name": "unique_constraint_1", "properties": ["property3"], "options": {"indexProvider": "range-1.0"}}
+            {"name": "unique_constraint_1", "properties": ["property3"], "options": {"indexProvider": "range-1.0"}},
+            {"name": "unique_constraint_2", "properties": ["property4"]}
         ],
         "existence_constraints": [
             {"name": "existence_constraint_1", "property": "property3"}
