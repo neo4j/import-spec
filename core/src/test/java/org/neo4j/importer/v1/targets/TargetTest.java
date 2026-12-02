@@ -128,11 +128,14 @@ class TargetTest {
                                             "Label2",
                                             List.of("property2"),
                                             Map.of("indexProvider", "range-1.0"))),
-                            List.of(new NodeUniqueConstraint(
-                                    "unique_constraint_1",
-                                    "Label1",
-                                    List.of("property3"),
-                                    Map.of("indexProvider", "range-1.0"))),
+                            List.of(
+                                    new NodeUniqueConstraint(
+                                            "unique_constraint_1",
+                                            "Label1",
+                                            List.of("property3"),
+                                            Map.of("indexProvider", "range-1.0")),
+                                    new NodeUniqueConstraint(
+                                            "unique_constraint_2", "Label2", List.of("property4"), null)),
                             List.of(new NodeExistenceConstraint("existence_constraint_1", "Label2", "property3")),
                             List.of(
                                     new NodeRangeIndex("range_index_1", "Label1", List.of("property1", "property3")),
@@ -240,8 +243,13 @@ class TargetTest {
                                             "key_constraint_2",
                                             List.of("property2"),
                                             Map.of("indexProvider", "range-1.0"))),
-                            List.of(new RelationshipUniqueConstraint(
-                                    "unique_constraint_1", List.of("property3"), Map.of("indexProvider", "range-1.0"))),
+                            List.of(
+                                    new RelationshipUniqueConstraint(
+                                            "unique_constraint_1",
+                                            List.of("property3"),
+                                            Map.of("indexProvider", "range-1.0")),
+                                    new RelationshipUniqueConstraint(
+                                            "unique_constraint_2", List.of("property4"), null)),
                             List.of(new RelationshipExistenceConstraint("existence_constraint_1", "property3")),
                             List.of(
                                     new RelationshipRangeIndex("range_index_1", List.of("property1", "property3")),
