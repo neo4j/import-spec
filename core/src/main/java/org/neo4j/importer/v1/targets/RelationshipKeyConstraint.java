@@ -42,6 +42,9 @@ public class RelationshipKeyConstraint extends Constraint {
     }
 
     public Map<String, Object> getOptions() {
+        if (options == null) {
+            return Map.of();
+        }
         return options;
     }
 

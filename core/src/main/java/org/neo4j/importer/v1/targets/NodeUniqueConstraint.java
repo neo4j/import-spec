@@ -44,6 +44,9 @@ public class NodeUniqueConstraint extends NodeConstraint {
     }
 
     public Map<String, Object> getOptions() {
+        if (options == null) {
+            return Map.of();
+        }
         return options;
     }
 
