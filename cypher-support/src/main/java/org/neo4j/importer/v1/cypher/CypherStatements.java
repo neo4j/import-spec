@@ -34,6 +34,7 @@ import org.neo4j.importer.v1.config.Features;
 import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
 import org.neo4j.importer.v1.targets.EntityTarget;
+import org.neo4j.importer.v1.targets.NodeConstraint;
 import org.neo4j.importer.v1.targets.NodeTarget;
 import org.neo4j.importer.v1.targets.PropertyMapping;
 import org.neo4j.importer.v1.targets.PropertyType;
@@ -49,6 +50,8 @@ public class CypherStatements {
 
     private static final String R = "r";
     private static final String N = "n";
+    private static final String IS_UNIQUE = " IS UNIQUE";
+    private static final String IS_NOT_NULL = " IS NOT NULL";
 
     /**
      * Static class - do not call this
@@ -105,16 +108,17 @@ public class CypherStatements {
      * @return list of all CREATE CONSTRAINT statements
      */
     public static List<String> generateConstraints(ImportSpecification spec) {
-        List<String> statements = new ArrayList<>();
+        var statements = new ArrayList<String>();
 
-        spec.getTargets().getNodes().stream()
+        var targets = spec.getTargets();
+        targets.getNodes().stream()
                 .filter(NodeTarget::isActive)
-                .forEach(node -> generateNodeConstraints(statements, node));
-
-        spec.getTargets().getRelationships().stream()
+                .map(CypherStatements::generateNodeConstraints)
+                .forEach(statements::addAll);
+        targets.getRelationships().stream()
                 .filter(RelationshipTarget::isActive)
-                .forEach(relationship -> generateRelationshipConstraints(statements, relationship));
-
+                .map(CypherStatements::generateRelationshipConstraints)
+                .forEach(statements::addAll);
         return statements;
     }
 
@@ -273,122 +277,122 @@ public class CypherStatements {
         throw new IllegalArgumentException(String.format("Unsupported property type: %s", propertyType));
     }
 
-    private static void generateNodeConstraints(List<String> statements, NodeTarget node) {
-        for (var nodeTypeConstraint : node.getSchema().getTypeConstraints()) {
-            var property = findPropertyMapping(node, nodeTypeConstraint.getProperty());
-            var propertyType = property.getTargetPropertyType();
+    private static List<String> generateNodeConstraints(NodeTarget node) {
+        var statements = new ArrayList<String>();
+        var schema = node.getSchema();
 
-            statements.add(createNodeConstraintPattern(N, nodeTypeConstraint.getName(), nodeTypeConstraint.getLabel())
-                    + constraintProperty(N, property.getTargetProperty())
-                    + isType(propertyType.getName(), propertyType));
-        }
+        schema.getTypeConstraints().stream()
+                .map(constraint -> {
+                    var property = findPropertyMapping(node, constraint.getProperty());
+                    var propertyType = property.getTargetPropertyType();
+                    return createNodeConstraintPattern(N, constraint)
+                            + constraintProperty(N, property.getTargetProperty())
+                            + isType(propertyType.getName(), propertyType);
+                })
+                .forEach(statements::add);
 
-        for (var c : node.getSchema().getKeyConstraints()) {
-            statements.add(createNodeConstraintPattern(N, c.getName(), c.getLabel())
-                    + constraintProperties(N, c.getProperties())
-                    + isKey("NODE")
-                    + constraintOptions(c.getOptions()));
-        }
+        schema.getKeyConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperties(N, constraint.getProperties())
+                        + isKey("NODE")
+                        + constraintOptions(constraint.getOptions()))
+                .forEach(statements::add);
 
-        for (var c : node.getSchema().getExistenceConstraints()) {
-            statements.add(createNodeConstraintPattern(N, c.getName(), c.getLabel())
-                    + constraintProperty(N, c.getProperty())
-                    + isNotNull);
-        }
+        schema.getExistenceConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperty(N, constraint.getProperty())
+                        + IS_NOT_NULL)
+                .forEach(statements::add);
 
-        for (var c : node.getSchema().getUniqueConstraints()) {
-            statements.add(createNodeConstraintPattern(N, c.getName(), c.getLabel())
-                    + constraintProperties(N, c.getProperties())
-                    + isUnique
-                    + constraintOptions(c.getOptions()));
-        }
+        schema.getUniqueConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperties(N, constraint.getProperties())
+                        + IS_UNIQUE
+                        + constraintOptions(constraint.getOptions()))
+                .forEach(statements::add);
+        return statements;
     }
 
-    private static void generateRelationshipConstraints(List<String> statements, RelationshipTarget relationship) {
-        for (var c : relationship.getSchema().getTypeConstraints()) {
-            var property = findPropertyMapping(relationship, c.getProperty());
-            var propertyType = property.getTargetPropertyType();
+    private static List<String> generateRelationshipConstraints(RelationshipTarget relationship) {
+        var statements = new ArrayList<String>();
 
-            statements.add(createRelationshipConstraintPattern(R, c.getName(), relationship.getType())
-                    + constraintProperty(R, property.getTargetProperty())
-                    + isType(propertyType.getName(), propertyType));
-        }
+        var schema = relationship.getSchema();
+        schema.getTypeConstraints().stream()
+                .map(constraint -> {
+                    var property = findPropertyMapping(relationship, constraint.getProperty());
+                    var propertyType = property.getTargetPropertyType();
+                    return createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                            + constraintProperty(R, property.getTargetProperty())
+                            + isType(propertyType.getName(), propertyType);
+                })
+                .forEach(statements::add);
 
-        for (var c : relationship.getSchema().getKeyConstraints()) {
-            statements.add(createRelationshipConstraintPattern(R, c.getName(), relationship.getType())
-                    + constraintProperties(R, c.getProperties())
-                    + isKey("RELATIONSHIP")
-                    + constraintOptions(c.getOptions()));
-        }
+        schema.getKeyConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperties(R, constraint.getProperties())
+                        + isKey("RELATIONSHIP")
+                        + constraintOptions(constraint.getOptions()))
+                .forEach(statements::add);
 
-        for (var c : relationship.getSchema().getExistenceConstraints()) {
-            statements.add(createRelationshipConstraintPattern(R, c.getName(), relationship.getType())
-                    + constraintProperty(R, c.getProperty())
-                    + isNotNull);
-        }
+        schema.getExistenceConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperty(R, constraint.getProperty())
+                        + IS_NOT_NULL)
+                .forEach(statements::add);
 
-        for (var c : relationship.getSchema().getUniqueConstraints()) {
-            statements.add(createRelationshipConstraintPattern(R, c.getName(), relationship.getType())
-                    + constraintProperties(R, c.getProperties())
-                    + isUnique
-                    + constraintOptions(c.getOptions()));
-        }
+        schema.getUniqueConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperties(R, constraint.getProperties())
+                        + IS_UNIQUE
+                        + constraintOptions(constraint.getOptions()))
+                .forEach(statements::add);
+        return statements;
     }
 
     private static PropertyMapping findPropertyMapping(EntityTarget entity, String property) {
         return entity.getProperties().stream()
                 .filter(mapping -> mapping.getTargetProperty().equals(property))
                 .findFirst()
-                // because if spec validation this should never happen in a valid spec
-                .orElseThrow(
-                        () -> new IllegalArgumentException("Property " + property + " not found in entity " + entity));
+                .get(); // valid import-specs don't have dangling property references
     }
 
-    private static String createNodeConstraintPattern(String variable, String name, String label) {
-        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR (" + variable + ":" + sanitize(label)
-                + ") REQUIRE ";
+    private static String createNodeConstraintPattern(String variable, NodeConstraint constraint) {
+        return String.format(
+                "CREATE CONSTRAINT %s IF NOT EXISTS FOR (%s:%s) REQUIRE ",
+                sanitize(constraint.getName()), variable, sanitize(constraint.getLabel()));
     }
 
     private static String createRelationshipConstraintPattern(String variable, String name, String type) {
-        return "CREATE CONSTRAINT " + sanitize(name) + " IF NOT EXISTS FOR ()-[" + variable + ":" + sanitize(type)
-                + "]-() REQUIRE ";
-    }
-
-    private static String constraintProperty(String on, String property) {
-        return on + "." + sanitize(property);
+        return String.format(
+                "CREATE CONSTRAINT %s IF NOT EXISTS FOR ()-[%s:%s]-() REQUIRE ",
+                sanitize(name), variable, sanitize(type));
     }
 
     private static String constraintProperties(String on, List<String> properties) {
-        var sb = new StringBuilder("(");
+        return properties.stream()
+                .map(prop -> constraintProperty(on, prop))
+                .collect(Collectors.joining(", ", "(", ")"));
+    }
 
-        for (int i = 0; i < properties.size(); i++) {
-            sb.append(constraintProperty(on, properties.get(i)));
-            if (i < properties.size() - 1) {
-                sb.append(", ");
-            }
-        }
-
-        return sb.append(")").toString();
+    private static String constraintProperty(String on, String property) {
+        return String.format("%s.%s", on, sanitize(property));
     }
 
     private static String isType(PropertyTypeName typeName, PropertyType propertyType) {
-        String t;
-        if (typeName.isVector()) {
-            t = vectorPropertyType(typeName, propertyType);
-        } else {
-            t = nonVectorPropertyType(typeName, propertyType);
-        }
+        String type = propertyType(typeName, propertyType);
+        return String.format(" IS :: %s", type);
+    }
 
-        return " IS :: " + t;
+    private static String propertyType(PropertyTypeName typeName, PropertyType propertyType) {
+        if (typeName.isVector()) {
+            return vectorPropertyType(typeName, propertyType);
+        }
+        return nonVectorPropertyType(typeName, propertyType);
     }
 
     private static String isKey(String keyConstraintType) {
-        return " IS " + keyConstraintType + " KEY";
+        return String.format(" IS %s KEY", keyConstraintType);
     }
-
-    private static final String isUnique = " IS UNIQUE";
-
-    private static final String isNotNull = " IS NOT NULL";
 
     private static String constraintOptions(Map<String, Object> options) {
         if (options.isEmpty()) {
