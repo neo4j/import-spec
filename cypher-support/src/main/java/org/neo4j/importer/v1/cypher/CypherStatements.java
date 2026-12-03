@@ -97,6 +97,27 @@ public class CypherStatements {
         return builder.append("\n}").toString();
     }
 
+    /**
+     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
+     * provided {@link ImportSpecification} instance.
+     *
+     * @param spec the import specification
+     * @return list of all CREATE CONSTRAINT statements
+     */
+    public static List<String> generateConstraints(ImportSpecification spec) {
+        List<String> statements = new ArrayList<>();
+
+        spec.getTargets().getNodes().stream()
+                .filter(NodeTarget::isActive)
+                .forEach(node -> generateNodeConstraints(statements, node));
+
+        spec.getTargets().getRelationships().stream()
+                .filter(RelationshipTarget::isActive)
+                .forEach(relationship -> generateRelationshipConstraints(statements, relationship));
+
+        return statements;
+    }
+
     private static String nodeExpression(int index, NodeTarget target) {
         var labels = target.getLabels();
         var variable = String.format("n%d", index);
@@ -250,27 +271,6 @@ public class CypherStatements {
                 return "LIST<ZONED TIME NOT NULL>";
         }
         throw new IllegalArgumentException(String.format("Unsupported property type: %s", propertyType));
-    }
-
-    /**
-     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
-     * provided {@link ImportSpecification} instance.
-     *
-     * @param spec the import specification
-     * @return list of all CREATE CONSTRAINT statements
-     */
-    public static List<String> generateConstraints(ImportSpecification spec) {
-        List<String> statements = new ArrayList<>();
-
-        spec.getTargets().getNodes().stream()
-                .filter(NodeTarget::isActive)
-                .forEach(node -> generateNodeConstraints(statements, node));
-
-        spec.getTargets().getRelationships().stream()
-                .filter(RelationshipTarget::isActive)
-                .forEach(relationship -> generateRelationshipConstraints(statements, relationship));
-
-        return statements;
     }
 
     private static void generateNodeConstraints(List<String> statements, NodeTarget node) {
