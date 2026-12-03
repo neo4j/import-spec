@@ -41,6 +41,9 @@ public class RelationshipVectorIndex extends Index {
     }
 
     public Map<String, Object> getOptions() {
+        if (options == null) {
+            return Map.of();
+        }
         return options;
     }
 
