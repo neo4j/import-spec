@@ -1,0 +1,77 @@
+version: '1'
+sources:
+  - name: object-source
+    type: jdbc
+    sql: SELECT * FROM example.objects
+targets:
+  nodes:
+    - name: object-nodes
+      source: object-source
+      labels:
+        - Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_point_none
+          target_property: none
+          target_property_type: POINT
+        - source_field: object_point_opts
+          target_property: opts
+          target_property_type: POINT
+      schema:
+        key_constraints:
+          - name: k
+            label: Object
+            properties:
+              - id
+        point_indexes:
+          - name: node-none
+            label: Object
+            property: none
+          - name: node-opts
+            label: Object
+            property: opts
+            options:
+              indexConfig:
+                "spatial.cartesian.min":
+                  - -100.0
+                  - -100.0
+                "spatial.cartesian.max":
+                  - 100.0
+                  - 100.0
+  relationships:
+    - name: object-relationships
+      source: object-source
+      type: RELATES_TO
+      start_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      end_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      properties:
+        - source_field: object_point_none
+          target_property: none
+          target_property_type: POINT
+        - source_field: object_point_opts
+          target_property: opts
+          target_property_type: POINT
+      schema:
+        point_indexes:
+          - name: rel-none
+            property: none
+          - name: rel-opts
+            property: opts
+            options:
+              indexConfig:
+                "spatial.cartesian.min":
+                  - -100.0
+                  - -100.0
+                "spatial.cartesian.max":
+                  - 100.0
+                  - 100.0

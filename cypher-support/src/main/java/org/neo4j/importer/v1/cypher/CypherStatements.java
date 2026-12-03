@@ -124,6 +124,12 @@ public class CypherStatements {
         return statements;
     }
 
+    public static List<String> generateIndexes(ImportSpecification spec) {
+        var statements = new ArrayList<String>();
+        var targets = spec.getTargets();
+        return statements;
+    }
+
     private static String nodeExpression(int index, NodeTarget target) {
         var labels = target.getLabels();
         var variable = String.format("n%d", index);
