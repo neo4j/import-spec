@@ -26,3 +26,7 @@ updates:
       prefix: "build(repo)"
       prefix-development: "build(repo)"
       include: "scope"
+    groups:
+      commitlint:
+        patterns:
+          - "@commitlint/*"
