@@ -6,9 +6,15 @@ sources:
   - name: authors-source
     type: jdbc
     sql: SELECT * FROM db.authors
-  - name: published-source
+  - name: author-published-books-source
     type: jdbc
-    sql: SELECT author_id, isbn FROM db.published
+    sql: SELECT * FROM db.published
+  - name: chunks-source
+    type: jdbc
+    sql: SELECT * FROM db.published
+  - name: book-has-chunks-source
+    type: jdbc
+    sql: SELECT * FROM db.book_has_chunks
 targets:
   nodes:
     - name: books
@@ -19,7 +25,7 @@ targets:
         - source_field: book_id
           target_property: id
           target_property_type: INTEGER
-        - source_field: isbn
+        - source_field: book_isbn
           target_property: isbn
           target_property_type: STRING
         - source_field: title
@@ -27,7 +33,7 @@ targets:
           target_property_type: STRING
         - source_field: summary
           target_property: summary
-          target_property_type: STRING
+          target_property_type: FLOAT32_VECTOR
       schema:
         type_constraints:
           - name: book-id-type
@@ -43,22 +49,21 @@ targets:
             label: Book
             property: summary
         key_constraints:
-          - name: book-id-key
+          - name: book-id-and-isbn-key
             label: Book
             properties:
               - id
+              - isbn
         existence_constraints:
-          - name: book-isbn-must-exist
-            label: Book
-            property: isbn
           - name: book-title-must-exist
             label: Book
             property: title
         unique_constraints:
-          - name: book-isbn-unique
+          - name: book-isbn-and-title-unique
             label: Book
             properties:
               - isbn
+              - title
     - name: books-inactive
       active: false
       source: books-source
@@ -76,7 +81,7 @@ targets:
           target_property_type: STRING
         - source_field: summary
           target_property: summary
-          target_property_type: STRING
+          target_property_type: FLOAT32_VECTOR
       schema:
         type_constraints:
           - name: book-id-type-inactive
@@ -146,14 +151,12 @@ targets:
             label: Author
             property: firstPublished
         key_constraints:
-          - name: author-id-key
+          - name: author-id-and-registration-key
             label: Author
             properties:
               - id
+              - registrationNumber
         existence_constraints:
-          - name: author-registration-number-must-exist
-            label: Author
-            property: registrationNumber
           - name: author-full-name-must-exist
             label: Author
             property: fullName
@@ -168,20 +171,53 @@ targets:
             label: Author
             properties:
               - registrationNumber
+              - fullName
+    - name: chunks
+      source: chunks-source
+      labels:
+        - Chunk
+      properties:
+        - source_field: chunk_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: chunk_content
+          target_property: content
+          target_property_type: FLOAT_VECTOR
+      schema:
+        type_constraints:
+          - name: chunk-uuid-type
+            label: Chunk
+            property: id
+          - name: chunk-content-type
+            label: Chunk
+            property: content
+        key_constraints:
+          - name: chunk-id-key
+            label: Chunk
+            properties:
+              - id
+        existence_constraints:
+          - name: chunk-content-must-exist
+            label: Chunk
+            property: content
   relationships:
     - name: published
-      source: published-source
+      source: author-published-books-source
       type: PUBLISHED
       start_node_reference:
         name: authors
         key_mappings:
           - source_field: author_id
             node_property: id
+          - source_field: author_registration_number
+            node_property: registrationNumber
       end_node_reference:
         name: books
         key_mappings:
           - source_field: book_id
             node_property: id
+          - source_field: book_isbn
+            node_property: isbn
       properties:
         - source_field: issue_id
           target_property: id
@@ -211,34 +247,38 @@ targets:
           - name: published-history-type
             property: history
         key_constraints:
-          - name: published-id-key
+          - name: published-id-and-publisher-key
             properties:
               - id
+              - publisher
         existence_constraints:
-          - name: published-publisher-must-exist
-            property: publisher
           - name: published-catalog-id-must-exist
             property: catalogId
           - name: published-first-issued-must-exist
             property: firstIssued
         unique_constraints:
-          - name: published-catalog-id-unique
+          - name: published-publisher-and-catalog-id-unique
             properties:
+              - publisher
               - catalogId
     - name: published-inactive
       active: false
-      source: published-source
+      source: author-published-books-source
       type: PUBLISHED INACTIVE
       start_node_reference:
         name: authors
         key_mappings:
           - source_field: author_id
             node_property: id
+          - source_field: author_registration_number
+            node_property: registrationNumber
       end_node_reference:
         name: books
         key_mappings:
           - source_field: book_id
             node_property: id
+          - source_field: book_isbn
+            node_property: isbn
       properties:
         - source_field: issue_id
           target_property: id
@@ -282,3 +322,38 @@ targets:
           - name: published-catalog-id-unique-inactive
             properties:
               - catalogId
+    - name: book-content
+      active: true
+      source: book-has-chunks-source
+      type: HAS_CHUNK
+      start_node_reference:
+        name: books
+        key_mappings:
+          - source_field: book_id
+            node_property: id
+          - source_field: book_isbn
+            node_property: isbn
+      end_node_reference:
+        name: chunks
+        key_mappings:
+          - source_field: chunk_id
+            node_property: id
+      properties:
+        - source_field: enumeration
+          target_property: enumeration
+          target_property_type: INTEGER
+        - source_field: example
+          target_property: example
+          target_property_type: STRING
+      schema:
+        type_constraints:
+          - name: book-has-content-enumeration-type
+            property: enumeration
+        key_constraints:
+          - name: chunk-by-enumeration-id
+            properties:
+              - enumeration
+        unique_constraints:
+          - name: this-is-pure-example
+            properties:
+              - example
