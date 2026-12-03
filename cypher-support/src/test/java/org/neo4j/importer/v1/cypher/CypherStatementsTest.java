@@ -184,6 +184,97 @@ class CypherStatementsTest {
         }
     }
 
+    @Nested
+    class IndexStatementTest {
+        private static final String basePath = "/specs/indexes/";
+
+        @Test
+        void generates_range_statements() throws Exception {
+            var spec = read(basePath + "range.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE RANGE INDEX `node-1` IF NOT EXISTS FOR (n:`Object`) ON (n.`id`)",
+                "CREATE RANGE INDEX `node-2` IF NOT EXISTS FOR (n:`Object`) ON (n.`name`, n.`number`)",
+                "CREATE RANGE INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`id`)",
+                "CREATE RANGE INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`active`, r.`number`)");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+
+        @Test
+        void generates_text_statements() throws Exception {
+            var spec = read(basePath + "text.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE TEXT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`id`",
+                "CREATE TEXT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`name` OPTIONS {indexProvider: 'text-1.0'}",
+                "CREATE TEXT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`name`",
+                "CREATE TEXT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`description` OPTIONS {indexProvider: 'text-1.0'}");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+
+        @Test
+        void generates_point_statements() throws Exception {
+            var spec = read(basePath + "point.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE POINT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`none`",
+                "CREATE POINT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`opts` OPTIONS {indexConfig:{spatial.cartesian.min: -100.0, spatial.cartesian.max: -100.0}}",
+                "CREATE POINT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`none`",
+                "CREATE POINT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`opts` OPTIONS {indexConfig:{spatial.cartesian.min: -100.0, spatial.cartesian.max: -100.0}}");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+
+        @Test
+        void generates_full_text_statements() throws Exception {
+            var spec = read(basePath + "fulltext.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE FULLTEXT INDEX `node-1-1` IF NOT EXISTS FOR ()",
+                "CREATE FULLTEXT INDEX `node-2-1` IF NOT EXISTS FOR ()",
+                "CREATE FULLTEXT INDEX `node-1-2` IF NOT EXISTS FOR ()",
+                "CREATE FULLTEXT INDEX `node-2-2` IF NOT EXISTS FOR ()",
+                "CREATE FULLTEXT INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``)",
+                "CREATE FULLTEXT INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``, r.``)");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+
+        @Test
+        void generates_full_text_with_options_statements() throws Exception {
+            var spec = read(basePath + "fulltext-options.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE FULLTEXT INDEX `node-1-1-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
+                "CREATE FULLTEXT INDEX `node-2-1-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
+                "CREATE FULLTEXT INDEX `node-1-2-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
+                "CREATE FULLTEXT INDEX `node-2-2-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
+                "CREATE FULLTEXT INDEX `rel-1-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``) OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
+                "CREATE FULLTEXT INDEX `rel-2-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``, r.``) OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+
+        @Test
+        void generates_vector_statements() throws Exception {
+            var spec = read(basePath + "vector.yaml", ImportSpecificationDeserializer::deserialize);
+            var result = CypherStatements.generateIndexes(spec);
+
+            var expected = List.of(
+                "CREATE VECTOR INDEX `node` IF NOT EXISTS FOR (n:`Object`) ON (n.`embedding`) OPTIONS {indexConfig:{vector.dimensions: 1536, vector.similarit_function: 'euclidean'}}",
+                "CREATE VECTOR INDEX `rel` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`embedding`) OPTIONS {indexConfig:{vector.dimensions: 1536, vector.similarit_function: 'euclidean'}}");
+
+            assertThat(result).containsExactlyInAnyOrderElementsOf(expected);
+        }
+    }
+
     private <T> T read(String classpathResource, ThrowingFunction<Reader, T> fn) throws Exception {
         var stream = this.getClass().getResourceAsStream(classpathResource);
         assertThat(stream).isNotNull();
