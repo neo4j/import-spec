@@ -2689,6 +2689,158 @@ class ImportSpecificationDeserializerTest {
 
     @ParameterizedTest
     @EnumSource(SpecFormat.class)
+    void fails_if_node_type_constraint_refers_to_vector_property_without_dimension(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "[TYPE-003][$.targets.nodes[0].properties[0].target_property_type.dimension] vector property \"embeddings\" must define a dimension when used in a type constraint");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_relationship_type_constraint_refers_to_vector_property_without_dimension(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "[TYPE-003][$.targets.relationships[0].properties[0].target_property_type.dimension] vector property \"embeddings\" must define a dimension when used in a type constraint");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_node_type_constraint_vector_property_has_dimension_below_minimum(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.nodes[0].properties[0].target_property_type.dimension: must have a minimum value of 1");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_node_type_constraint_vector_property_has_dimension_above_maximum(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.nodes[0].properties[0].target_property_type.dimension: must have a maximum value of 4096");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_node_type_constraint_vector_property_has_non_integer_dimension(SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.nodes[0].properties[0].target_property_type.dimension: string found, integer expected");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_relationship_type_constraint_vector_property_has_dimension_below_minimum(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.relationships[0].properties[0].target_property_type.dimension: must have a minimum value of 1");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_relationship_type_constraint_vector_property_has_dimension_above_maximum(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.relationships[0].properties[0].target_property_type.dimension: must have a maximum value of 4096");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void fails_if_relationship_type_constraint_vector_property_has_non_integer_dimension(
+            SpecFormat format, TestInfo testInfo) {
+
+        assertThatThrownBy(() -> {
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "$.targets.relationships[0].properties[0].target_property_type.dimension: string found, integer expected");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
+    void ignores_dimensionless_vector_property_in_type_constraints_when_dangling_property_is_defined(
+            SpecFormat format, TestInfo testInfo) {
+        assertThatThrownBy(() -> {
+            try (var reader = specReader(format, testInfo)) {
+                deserialize(reader);
+            }
+        })
+                .isInstanceOf(InvalidSpecificationException.class)
+                .hasMessageContainingAll(
+                        "1 error(s)",
+                        "0 warning(s)",
+                        "[DANG-005][$.targets.nodes[0].schema.type_constraints[1].property] $.targets.nodes[0].schema.type_constraints[1].property \"non_existent\" is not part of the property mappings")
+                .hasMessageNotContaining("TYPE-003");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SpecFormat.class)
     void fails_if_node_schema_is_wrongly_typed(SpecFormat format, TestInfo testInfo) {
 
         assertThatThrownBy(() -> {
