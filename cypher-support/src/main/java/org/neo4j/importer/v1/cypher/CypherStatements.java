@@ -52,6 +52,8 @@ public class CypherStatements {
     private static final String N = "n";
     private static final String IS_UNIQUE = " IS UNIQUE";
     private static final String IS_NOT_NULL = " IS NOT NULL";
+    private static final String RELATIONSHIP = "RELATIONSHIP";
+    private static final String NODE = "NODE";
 
     /**
      * Static class - do not call this
@@ -294,7 +296,7 @@ public class CypherStatements {
         schema.getKeyConstraints().stream()
                 .map(constraint -> createNodeConstraintPattern(N, constraint)
                         + constraintProperties(N, constraint.getProperties())
-                        + isKey("NODE")
+                        + isKey(NODE)
                         + constraintOptions(constraint.getOptions()))
                 .forEach(statements::add);
 
@@ -330,7 +332,7 @@ public class CypherStatements {
         schema.getKeyConstraints().stream()
                 .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
                         + constraintProperties(R, constraint.getProperties())
-                        + isKey("RELATIONSHIP")
+                        + isKey(RELATIONSHIP)
                         + constraintOptions(constraint.getOptions()))
                 .forEach(statements::add);
 
