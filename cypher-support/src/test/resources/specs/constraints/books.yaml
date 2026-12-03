@@ -1,0 +1,368 @@
+version: '1'
+sources:
+  - name: books-source
+    type: jdbc
+    sql: SELECT * FROM db.books
+  - name: authors-source
+    type: jdbc
+    sql: SELECT * FROM db.authors
+  - name: author-published-books-source
+    type: jdbc
+    sql: SELECT * FROM db.published
+  - name: chunks-source
+    type: jdbc
+    sql: SELECT * FROM db.published
+  - name: book-has-chunks-source
+    type: jdbc
+    sql: SELECT * FROM db.book_has_chunks
+targets:
+  nodes:
+    - name: books
+      source: books-source
+      labels:
+        - Book
+      properties:
+        - source_field: book_id
+          target_property: id
+          target_property_type: INTEGER
+        - source_field: book_isbn
+          target_property: isbn
+          target_property_type: STRING
+        - source_field: title
+          target_property: title
+          target_property_type: STRING
+        - source_field: summary
+          target_property: summary
+          target_property_type:
+            name: FLOAT32_VECTOR
+            dimension: 768
+      schema:
+        type_constraints:
+          - name: book-id-type
+            label: Book
+            property: id
+          - name: book-isbn-type
+            label: Book
+            property: isbn
+          - name: book-title-type
+            label: Book
+            property: title
+          - name: book-summary-type
+            label: Book
+            property: summary
+        key_constraints:
+          - name: book-id-and-isbn-key
+            label: Book
+            properties:
+              - id
+              - isbn
+        existence_constraints:
+          - name: book-title-must-exist
+            label: Book
+            property: title
+        unique_constraints:
+          - name: book-isbn-unique
+            label: Book
+            properties:
+              - isbn
+    - name: books-inactive
+      active: false
+      source: books-source
+      labels:
+        - Book Inactive
+      properties:
+        - source_field: book_id
+          target_property: id
+          target_property_type: INTEGER
+        - source_field: isbn
+          target_property: isbn
+          target_property_type: STRING
+        - source_field: title
+          target_property: title
+          target_property_type: STRING
+        - source_field: summary
+          target_property: summary
+          target_property_type:
+            name: FLOAT32_VECTOR
+            dimension: 768
+      schema:
+        type_constraints:
+          - name: book-id-type-inactive
+            label: Book Inactive
+            property: id
+          - name: book-isbn-type-inactive
+            label: Book Inactive
+            property: isbn
+          - name: book-title-type-inactive
+            label: Book Inactive
+            property: title
+          - name: book-summary-type-inactive
+            label: Book Inactive
+            property: summary
+        key_constraints:
+          - name: book-id-key-inactive
+            label: Book Inactive
+            properties:
+              - id
+        existence_constraints:
+          - name: book-isbn-must-exist-inactive
+            label: Book Inactive
+            property: isbn
+          - name: book-title-must-exist-inactive
+            label: Book Inactive
+            property: title
+        unique_constraints:
+          - name: book-isbn-unique-inactive
+            label: Book Inactive
+            properties:
+              - isbn
+    - name: authors
+      source: authors-source
+      labels:
+        - Author
+      properties:
+        - source_field: author_id
+          target_property: id
+          target_property_type: INTEGER
+        - source_field: author_registration_number
+          target_property: registrationNumber
+          target_property_type: INTEGER
+        - source_field: full_name
+          target_property: fullName
+          target_property_type: STRING
+        - source_field: initials
+          target_property: initials
+          target_property_type: STRING
+        - source_field: first_published
+          target_property: firstPublished
+          target_property_type: DATE
+      schema:
+        type_constraints:
+          - name: author-id-type
+            label: Author
+            property: id
+          - name: author-registration-type
+            label: Author
+            property: registrationNumber
+          - name: author-full-name-type
+            label: Author
+            property: fullName
+          - name: author-initials-type
+            label: Author
+            property: initials
+          - name: author-first-published-type
+            label: Author
+            property: firstPublished
+        key_constraints:
+          - name: author-id-and-registration-key
+            label: Author
+            properties:
+              - id
+              - registrationNumber
+        existence_constraints:
+          - name: author-full-name-must-exist
+            label: Author
+            property: fullName
+          - name: author-initials-must-exist
+            label: Author
+            property: initials
+          - name: author-first-published-must-exist
+            label: Author
+            property: firstPublished
+        unique_constraints:
+          - name: author-registration-and-name-unique
+            label: Author
+            properties:
+              - registrationNumber
+              - fullName
+    - name: chunks
+      source: chunks-source
+      labels:
+        - Chunk
+      properties:
+        - source_field: chunk_uuid
+          target_property: uuid
+          target_property_type: STRING
+        - source_field: chunk_content
+          target_property: content
+          target_property_type:
+            name: FLOAT_VECTOR
+            dimension: 768
+      schema:
+        type_constraints:
+          - name: chunk-uuid-type
+            label: Chunk
+            property: uuid
+          - name: chunk-content-type
+            label: Chunk
+            property: content
+        key_constraints:
+          - name: chunk-uuid-key
+            label: Chunk
+            properties:
+              - uuid
+        existence_constraints:
+          - name: chunk-content-must-exist
+            label: Chunk
+            property: content
+  relationships:
+    - name: published
+      source: author-published-books-source
+      type: PUBLISHED
+      start_node_reference:
+        name: authors
+        key_mappings:
+          - source_field: author_id
+            node_property: id
+          - source_field: author_registration_number
+            node_property: registrationNumber
+      end_node_reference:
+        name: books
+        key_mappings:
+          - source_field: book_id
+            node_property: id
+          - source_field: book_isbn
+            node_property: isbn
+      properties:
+        - source_field: issue_id
+          target_property: id
+          target_property_type: INTEGER
+        - source_field: publisher
+          target_property: publisher
+          target_property_type: STRING
+        - source_field: catalog_id
+          target_property: catalogId
+          target_property_type: STRING
+        - source_field: first_issued
+          target_property: firstIssued
+          target_property_type: DATE
+        - source_field: issue_history
+          target_property: history
+          target_property_type: DATE_ARRAY
+      schema:
+        type_constraints:
+          - name: published-issue-id-type
+            property: id
+          - name: published-publisher-type
+            property: publisher
+          - name: published-catalog-type
+            property: catalogId
+          - name: published-first-issued-type
+            property: firstIssued
+          - name: published-history-type
+            property: history
+        key_constraints:
+          - name: published-id-and-publisher-key
+            properties:
+              - id
+              - publisher
+        existence_constraints:
+          - name: published-catalog-id-must-exist
+            property: catalogId
+          - name: published-first-issued-must-exist
+            property: firstIssued
+        unique_constraints:
+          - name: published-publisher-and-catalog-id-unique
+            properties:
+              - publisher
+              - catalogId
+    - name: published-inactive
+      active: false
+      source: author-published-books-source
+      type: PUBLISHED INACTIVE
+      start_node_reference:
+        name: authors
+        key_mappings:
+          - source_field: author_id
+            node_property: id
+          - source_field: author_registration_number
+            node_property: registrationNumber
+      end_node_reference:
+        name: books
+        key_mappings:
+          - source_field: book_id
+            node_property: id
+          - source_field: book_isbn
+            node_property: isbn
+      properties:
+        - source_field: issue_id
+          target_property: id
+          target_property_type: INTEGER
+        - source_field: publisher
+          target_property: publisher
+          target_property_type: STRING
+        - source_field: catalog_id
+          target_property: catalogId
+          target_property_type: STRING
+        - source_field: first_issued
+          target_property: firstIssued
+          target_property_type: DATE
+        - source_field: issue_history
+          target_property: history
+          target_property_type: DATE_ARRAY
+      schema:
+        type_constraints:
+          - name: published-issue-id-type-inactive
+            property: id
+          - name: published-publisher-type-inactive
+            property: publisher
+          - name: published-catalog-type-inactive
+            property: catalogId
+          - name: published-first-issued-type-inactive
+            property: firstIssued
+          - name: published-history-type-inactive
+            property: history
+        key_constraints:
+          - name: published-id-key-inactive
+            properties:
+              - id
+        existence_constraints:
+          - name: published-publisher-must-exist-inactive
+            property: publisher
+          - name: published-catalog-id-must-exist-inactive
+            property: catalogId
+          - name: published-first-issued-must-exist-inactive
+            property: firstIssued
+        unique_constraints:
+          - name: published-catalog-id-unique-inactive
+            properties:
+              - catalogId
+    - name: book-content
+      active: true
+      source: book-has-chunks-source
+      type: HAS_CHUNK
+      start_node_reference:
+        name: books
+        key_mappings:
+          - source_field: book_id
+            node_property: id
+          - source_field: book_isbn
+            node_property: isbn
+      end_node_reference:
+        name: chunks
+        key_mappings:
+          - source_field: chunk_uuid
+            node_property: uuid
+      properties:
+        - source_field: enumeration
+          target_property: enumeration
+          target_property_type: INTEGER
+        - source_field: example
+          target_property: example
+          target_property_type:
+            name: INTEGER16_VECTOR
+            dimension: 8
+      schema:
+        type_constraints:
+          - name: has-content-enumeration-type
+            property: enumeration
+          - name: has-content-example-type
+            property: example
+        key_constraints:
+          - name: has-content-enumeration-key
+            properties:
+              - enumeration
+        unique_constraints:
+          - name: has-content-example-unique
+            properties:
+              - example
