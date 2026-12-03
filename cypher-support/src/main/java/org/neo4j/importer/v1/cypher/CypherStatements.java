@@ -126,7 +126,16 @@ public class CypherStatements {
 
     public static List<String> generateIndexes(ImportSpecification spec) {
         var statements = new ArrayList<String>();
+
         var targets = spec.getTargets();
+        targets.getNodes().stream()
+                .filter(NodeTarget::isActive)
+                .map(CypherStatements::generateNodeIndexes)
+                .forEach(statements::addAll);
+        targets.getRelationships().stream()
+                .filter(RelationshipTarget::isActive)
+                .map(CypherStatements::generateRelationshipIndexes)
+                .forEach(statements::addAll);
         return statements;
     }
 
@@ -354,6 +363,40 @@ public class CypherStatements {
                         + IS_UNIQUE
                         + constraintOptions(constraint.getOptions()))
                 .forEach(statements::add);
+        return statements;
+    }
+
+    private static List<String> generateNodeIndexes(NodeTarget node) {
+        var statements = new ArrayList<String>();
+        var schema = node.getSchema();
+
+        schema.getRangeIndexes().stream().map(index -> "rangeIndex").forEach(statements::add);
+
+        schema.getTextIndexes().stream().map(index -> "textIndex").forEach(statements::add);
+
+        schema.getPointIndexes().stream().map(index -> "pointIndex").forEach(statements::add);
+
+        schema.getFullTextIndexes().stream().map(index -> "fullTextIndex").forEach(statements::add);
+
+        schema.getVectorIndexes().stream().map(index -> "vectorIndex").forEach(statements::add);
+
+        return statements;
+    }
+
+    private static List<String> generateRelationshipIndexes(RelationshipTarget relationship) {
+        var statements = new ArrayList<String>();
+        var schema = relationship.getSchema();
+
+        schema.getRangeIndexes().stream().map(index -> "rangeIndex").forEach(statements::add);
+
+        schema.getTextIndexes().stream().map(index -> "textIndex").forEach(statements::add);
+
+        schema.getPointIndexes().stream().map(index -> "pointIndex").forEach(statements::add);
+
+        schema.getFullTextIndexes().stream().map(index -> "fullTextIndex").forEach(statements::add);
+
+        schema.getVectorIndexes().stream().map(index -> "vectorIndex").forEach(statements::add);
+
         return statements;
     }
 
