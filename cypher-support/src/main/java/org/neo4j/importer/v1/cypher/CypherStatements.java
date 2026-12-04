@@ -57,11 +57,13 @@ public class CypherStatements {
     private static final String RELATIONSHIP = "RELATIONSHIP";
     private static final String NODE = "NODE";
 
-    private static final String RANGE = "RANGE";
-    private static final String TEXT = "TEXT";
-    private static final String POINT = "POINT";
-    private static final String FULLTEXT = "FULLTEXT";
-    private static final String VECTOR = "VECTOR";
+    private enum IndexType {
+        RANGE,
+        TEXT,
+        POINT,
+        FULLTEXT,
+        VECTOR
+    }
 
     /**
      * Static class - do not call this
@@ -385,18 +387,18 @@ public class CypherStatements {
         var schema = node.getSchema();
 
         schema.getRangeIndexes().stream()
-                .map(index -> createNodeIndexPattern(RANGE, index.getName(), N, index.getLabel())
+                .map(index -> createNodeIndexPattern(IndexType.RANGE, index.getName(), N, index.getLabel())
                         + constraintProperties(N, index.getProperties()))
                 .forEach(statements::add);
 
         schema.getTextIndexes().stream()
-                .map(index -> createNodeIndexPattern(TEXT, index.getName(), N, index.getLabel())
+                .map(index -> createNodeIndexPattern(IndexType.TEXT, index.getName(), N, index.getLabel())
                         + constraintProperty(N, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getPointIndexes().stream()
-                .map(index -> createNodeIndexPattern(POINT, index.getName(), N, index.getLabel())
+                .map(index -> createNodeIndexPattern(IndexType.POINT, index.getName(), N, index.getLabel())
                         + constraintProperty(N, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
@@ -408,7 +410,7 @@ public class CypherStatements {
                 .forEach(statements::add);
 
         schema.getVectorIndexes().stream()
-                .map(index -> createNodeIndexPattern(VECTOR, index.getName(), N, index.getLabel())
+                .map(index -> createNodeIndexPattern(IndexType.VECTOR, index.getName(), N, index.getLabel())
                         + constraintProperty(N, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
@@ -421,31 +423,31 @@ public class CypherStatements {
         var schema = relationship.getSchema();
 
         schema.getRangeIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(RANGE, index.getName(), R, relationship.getType())
+                .map(index -> createRelationshipIndexPattern(IndexType.RANGE, index.getName(), R, relationship.getType())
                         + constraintProperties(R, index.getProperties()))
                 .forEach(statements::add);
 
         schema.getTextIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(TEXT, index.getName(), R, relationship.getType())
+                .map(index -> createRelationshipIndexPattern(IndexType.TEXT, index.getName(), R, relationship.getType())
                         + constraintProperty(R, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getPointIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(POINT, index.getName(), R, relationship.getType())
+                .map(index -> createRelationshipIndexPattern(IndexType.POINT, index.getName(), R, relationship.getType())
                         + constraintProperty(R, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getFullTextIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(FULLTEXT, index.getName(), R, relationship.getType())
+                .map(index -> createRelationshipIndexPattern(IndexType.FULLTEXT, index.getName(), R, relationship.getType())
                         + "EACH " // full text is special case
                         + fullTextProperties(R, index.getProperties())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getVectorIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(VECTOR, index.getName(), R, relationship.getType())
+                .map(index -> createRelationshipIndexPattern(IndexType.VECTOR, index.getName(), R, relationship.getType())
                         + constraintProperty(R, index.getProperty())
                         + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
@@ -472,13 +474,14 @@ public class CypherStatements {
                 sanitize(name), variable, sanitize(type));
     }
 
-    private static String createNodeIndexPattern(String indexType, String name, String variable, String label) {
+    private static String createNodeIndexPattern(IndexType indexType, String name, String variable, String label) {
         return String.format(
                 "CREATE %s INDEX %s IF NOT EXISTS FOR (%s:%s) ON ",
                 indexType, sanitize(name), variable, sanitize(label));
     }
 
-    private static String createRelationshipIndexPattern(String indexType, String name, String variable, String type) {
+    private static String createRelationshipIndexPattern(
+            IndexType indexType, String name, String variable, String type) {
         return String.format(
                 "CREATE %s INDEX %s IF NOT EXISTS FOR ()-[%s:%s]-() ON ",
                 indexType, sanitize(name), variable, sanitize(type));
@@ -489,7 +492,7 @@ public class CypherStatements {
         var labels = index.getLabels().stream().map(CypherStatements::sanitize).collect(Collectors.joining("|"));
         return String.format(
                 "CREATE %S INDEX %s IF NOT EXISTS FOR (%s:%s) ON EACH ",
-                FULLTEXT, sanitize(index.getName()), variable, labels);
+                IndexType.FULLTEXT, sanitize(index.getName()), variable, labels);
     }
 
     private static String fullTextProperties(String variable, List<String> properties) {
