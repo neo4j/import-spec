@@ -207,9 +207,9 @@ class CypherStatementsTest {
             return Stream.of(
                             indexTestCase(
                                     "range.yaml",
-                                    "CREATE RANGE INDEX `node-1` IF NOT EXISTS FOR (n:`Object`) ON (n.`id`)",
-                                    "CREATE RANGE INDEX `node-2` IF NOT EXISTS FOR (n:`Object`) ON (n.`name`, n.`number`)",
-                                    "CREATE RANGE INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`id`)",
+                                    "CREATE RANGE INDEX `node-1` IF NOT EXISTS FOR (n:`Object`) ON (n.`name`)",
+                                    "CREATE RANGE INDEX `node-2` IF NOT EXISTS FOR (n:`Object`) ON (n.`active`, n.`number`)",
+                                    "CREATE RANGE INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`name`)",
                                     "CREATE RANGE INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`active`, r.`number`)"),
                             indexTestCase(
                                     "text.yaml",
@@ -220,38 +220,35 @@ class CypherStatementsTest {
                             indexTestCase(
                                     "point.yaml",
                                     "CREATE POINT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`none`",
-                                    "CREATE POINT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`opts` OPTIONS {indexConfig:{spatial.cartesian.min: -100.0, spatial.cartesian.max: -100.0}}",
+                                    "CREATE POINT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}",
                                     "CREATE POINT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`none`",
-                                    "CREATE POINT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`opts` OPTIONS {indexConfig:{spatial.cartesian.min: -100.0, spatial.cartesian.max: -100.0}}"),
+                                    "CREATE POINT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}"),
                             indexTestCase(
                                     "fulltext.yaml",
-                                    "CREATE FULLTEXT INDEX `node-1-1` IF NOT EXISTS FOR ()",
-                                    "CREATE FULLTEXT INDEX `node-2-1` IF NOT EXISTS FOR ()",
-                                    "CREATE FULLTEXT INDEX `node-1-2` IF NOT EXISTS FOR ()",
-                                    "CREATE FULLTEXT INDEX `node-2-2` IF NOT EXISTS FOR ()",
-                                    "CREATE FULLTEXT INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``)",
-                                    "CREATE FULLTEXT INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``, r.``)"),
+                                    "CREATE FULLTEXT INDEX `node-1-1` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`]",
+                                    "CREATE FULLTEXT INDEX `node-2-1` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`]",
+                                    "CREATE FULLTEXT INDEX `node-1-2` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`]",
+                                    "CREATE FULLTEXT INDEX `node-2-2` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`]",
+                                    "CREATE FULLTEXT INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`]",
+                                    "CREATE FULLTEXT INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`]"),
                             indexTestCase(
                                     "fulltext-options.yaml",
-                                    "CREATE FULLTEXT INDEX `node-1-1-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
-                                    "CREATE FULLTEXT INDEX `node-2-1-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
-                                    "CREATE FULLTEXT INDEX `node-1-2-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
-                                    "CREATE FULLTEXT INDEX `node-2-2-opts` IF NOT EXISTS FOR () OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
-                                    "CREATE FULLTEXT INDEX `rel-1-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``) OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}",
-                                    "CREATE FULLTEXT INDEX `rel-2-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.``, r.``) OPTIONS {indexConfig:{fulltext.analyzer: 'english', fulltext.eventually_consistent: true}}"),
+                                    "CREATE FULLTEXT INDEX `node-1-1-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                                    "CREATE FULLTEXT INDEX `node-2-1-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                                    "CREATE FULLTEXT INDEX `node-1-2-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                                    "CREATE FULLTEXT INDEX `node-2-2-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                                    "CREATE FULLTEXT INDEX `rel-1-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                                    "CREATE FULLTEXT INDEX `rel-2-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}"),
                             indexTestCase(
                                     "vector.yaml",
-                                    "CREATE VECTOR INDEX `node` IF NOT EXISTS FOR (n:`Object`) ON (n.`embedding`) OPTIONS {indexConfig:{vector.dimensions: 1536, vector.similarit_function: 'euclidean'}}",
-                                    "CREATE VECTOR INDEX `rel` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`embedding`) OPTIONS {indexConfig:{vector.dimensions: 1536, vector.similarit_function: 'euclidean'}}"))
-                    .map(testCase -> DynamicTest.dynamicTest(
-                            String.format("generates index statements from %s", testCase.inputFile), () -> {
-                                var spec = read(
-                                        BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
-                                var result = CypherStatements.generateIndexes(spec);
+                                    "CREATE VECTOR INDEX `node` IF NOT EXISTS FOR (n:`Object`) ON n.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}",
+                                    "CREATE VECTOR INDEX `rel` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}"))
+                    .map(testCase -> DynamicTest.dynamicTest(String.format("from %s", testCase.inputFile), () -> {
+                        var spec = read(BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
+                        var result = CypherStatements.generateIndexes(spec);
 
-                            // assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
-                            assertThat(result).hasSameSizeAs(testCase.expected);
-                            }));
+                        assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
+                    }));
         }
 
         private IndexTestCase indexTestCase(String inputFile, String... expected) {
