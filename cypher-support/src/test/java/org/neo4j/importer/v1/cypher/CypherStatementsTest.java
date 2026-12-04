@@ -116,82 +116,84 @@ class CypherStatementsTest {
     class ConstraintStatementTest {
         private static final String BASE_PATH = "/specs/constraints/";
 
-        @TestFactory
-        Stream<DynamicTest> generates_constraint_statements() {
-            return Stream.of(
-                            constraintTestCase(
-                                    "books.yaml",
-                                    "CREATE CONSTRAINT `book-id-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`id` IS :: INTEGER",
-                                    "CREATE CONSTRAINT `book-isbn-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`isbn` IS :: STRING",
-                                    "CREATE CONSTRAINT `book-title-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS :: STRING",
-                                    "CREATE CONSTRAINT `book-summary-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`summary` IS :: VECTOR<FLOAT32>(768)",
-                                    "CREATE CONSTRAINT `book-id-and-isbn-key` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`id`, n.`isbn`) IS NODE KEY",
-                                    "CREATE CONSTRAINT `book-title-must-exist` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS NOT NULL",
-                                    "CREATE CONSTRAINT `book-isbn-unique` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`isbn`) IS UNIQUE",
-                                    "CREATE CONSTRAINT `author-id-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`id` IS :: INTEGER",
-                                    "CREATE CONSTRAINT `author-registration-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`registrationNumber` IS :: INTEGER",
-                                    "CREATE CONSTRAINT `author-full-name-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS :: STRING",
-                                    "CREATE CONSTRAINT `author-initials-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS :: STRING",
-                                    "CREATE CONSTRAINT `author-first-published-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS :: DATE",
-                                    "CREATE CONSTRAINT `author-id-and-registration-key` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`id`, n.`registrationNumber`) IS NODE KEY",
-                                    "CREATE CONSTRAINT `author-full-name-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-initials-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-first-published-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-registration-and-name-unique` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`registrationNumber`, n.`fullName`) IS UNIQUE",
-                                    "CREATE CONSTRAINT `chunk-uuid-type` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`uuid` IS :: STRING",
-                                    "CREATE CONSTRAINT `chunk-content-type` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS :: VECTOR<FLOAT>(768)",
-                                    "CREATE CONSTRAINT `chunk-uuid-key` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE (n.`uuid`) IS NODE KEY",
-                                    "CREATE CONSTRAINT `chunk-content-must-exist` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-issue-id-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`id` IS :: INTEGER",
-                                    "CREATE CONSTRAINT `published-publisher-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`publisher` IS :: STRING",
-                                    "CREATE CONSTRAINT `published-catalog-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS :: STRING",
-                                    "CREATE CONSTRAINT `published-first-issued-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS :: DATE",
-                                    "CREATE CONSTRAINT `published-history-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`history` IS :: LIST<DATE NOT NULL>",
-                                    "CREATE CONSTRAINT `published-id-and-publisher-key` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`id`, r.`publisher`) IS RELATIONSHIP KEY",
-                                    "CREATE CONSTRAINT `published-catalog-id-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-first-issued-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE",
-                                    "CREATE CONSTRAINT `has-content-enumeration-type` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE r.`enumeration` IS :: INTEGER",
-                                    "CREATE CONSTRAINT `has-content-example-type` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE r.`example` IS :: VECTOR<INTEGER16>(8)",
-                                    "CREATE CONSTRAINT `has-content-enumeration-key` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`enumeration`) IS RELATIONSHIP KEY",
-                                    "CREATE CONSTRAINT `has-content-example-unique` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`example`) IS UNIQUE"),
-                            constraintTestCase(
-                                    "books-options.yaml",
-                                    "CREATE CONSTRAINT `book-id-and-isbn-key` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`id`, n.`isbn`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `book-title-must-exist` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS NOT NULL",
-                                    "CREATE CONSTRAINT `book-isbn-unique` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`isbn`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `author-id-and-registration-key` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`id`, n.`registrationNumber`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `author-full-name-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-initials-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-first-published-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS NOT NULL",
-                                    "CREATE CONSTRAINT `author-registration-and-name-unique` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`registrationNumber`, n.`fullName`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `chunk-uuid-key` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE (n.`uuid`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `chunk-content-must-exist` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-id-and-publisher-key` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`id`, r.`publisher`) IS RELATIONSHIP KEY OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `published-catalog-id-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-first-issued-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS NOT NULL",
-                                    "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `has-content-enumeration-key` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`enumeration`) IS RELATIONSHIP KEY OPTIONS {indexProvider: 'range-1.0'}",
-                                    "CREATE CONSTRAINT `has-content-example-unique` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`example`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}"))
-                    .map(testCase -> DynamicTest.dynamicTest(
-                            String.format("generates constraint statements from %s", testCase.inputFile), () -> {
-                                var spec = read(
-                                        BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
-                                var result = CypherStatements.generateConstraints(spec);
+        private final Stream<ConstraintTestCase> cases = Stream.of(
+                constraintTestCase(
+                        "simple cases",
+                        "books.yaml",
+                        "CREATE CONSTRAINT `book-id-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`id` IS :: INTEGER",
+                        "CREATE CONSTRAINT `book-isbn-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`isbn` IS :: STRING",
+                        "CREATE CONSTRAINT `book-title-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS :: STRING",
+                        "CREATE CONSTRAINT `book-summary-type` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`summary` IS :: VECTOR<FLOAT32>(768)",
+                        "CREATE CONSTRAINT `book-id-and-isbn-key` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`id`, n.`isbn`) IS NODE KEY",
+                        "CREATE CONSTRAINT `book-title-must-exist` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS NOT NULL",
+                        "CREATE CONSTRAINT `book-isbn-unique` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`isbn`) IS UNIQUE",
+                        "CREATE CONSTRAINT `author-id-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`id` IS :: INTEGER",
+                        "CREATE CONSTRAINT `author-registration-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`registrationNumber` IS :: INTEGER",
+                        "CREATE CONSTRAINT `author-full-name-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS :: STRING",
+                        "CREATE CONSTRAINT `author-initials-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS :: STRING",
+                        "CREATE CONSTRAINT `author-first-published-type` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS :: DATE",
+                        "CREATE CONSTRAINT `author-id-and-registration-key` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`id`, n.`registrationNumber`) IS NODE KEY",
+                        "CREATE CONSTRAINT `author-full-name-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-initials-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-first-published-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-registration-and-name-unique` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`registrationNumber`, n.`fullName`) IS UNIQUE",
+                        "CREATE CONSTRAINT `chunk-uuid-type` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`uuid` IS :: STRING",
+                        "CREATE CONSTRAINT `chunk-content-type` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS :: VECTOR<FLOAT>(768)",
+                        "CREATE CONSTRAINT `chunk-uuid-key` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE (n.`uuid`) IS NODE KEY",
+                        "CREATE CONSTRAINT `chunk-content-must-exist` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-issue-id-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`id` IS :: INTEGER",
+                        "CREATE CONSTRAINT `published-publisher-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`publisher` IS :: STRING",
+                        "CREATE CONSTRAINT `published-catalog-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS :: STRING",
+                        "CREATE CONSTRAINT `published-first-issued-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS :: DATE",
+                        "CREATE CONSTRAINT `published-history-type` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`history` IS :: LIST<DATE NOT NULL>",
+                        "CREATE CONSTRAINT `published-id-and-publisher-key` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`id`, r.`publisher`) IS RELATIONSHIP KEY",
+                        "CREATE CONSTRAINT `published-catalog-id-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-first-issued-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE",
+                        "CREATE CONSTRAINT `has-content-enumeration-type` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE r.`enumeration` IS :: INTEGER",
+                        "CREATE CONSTRAINT `has-content-example-type` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE r.`example` IS :: VECTOR<INTEGER16>(8)",
+                        "CREATE CONSTRAINT `has-content-enumeration-key` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`enumeration`) IS RELATIONSHIP KEY",
+                        "CREATE CONSTRAINT `has-content-example-unique` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`example`) IS UNIQUE"),
+                constraintTestCase(
+                        "cases with options",
+                        "books-options.yaml",
+                        "CREATE CONSTRAINT `book-id-and-isbn-key` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`id`, n.`isbn`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `book-title-must-exist` IF NOT EXISTS FOR (n:`Book`) REQUIRE n.`title` IS NOT NULL",
+                        "CREATE CONSTRAINT `book-isbn-unique` IF NOT EXISTS FOR (n:`Book`) REQUIRE (n.`isbn`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `author-id-and-registration-key` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`id`, n.`registrationNumber`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `author-full-name-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`fullName` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-initials-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`initials` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-first-published-must-exist` IF NOT EXISTS FOR (n:`Author`) REQUIRE n.`firstPublished` IS NOT NULL",
+                        "CREATE CONSTRAINT `author-registration-and-name-unique` IF NOT EXISTS FOR (n:`Author`) REQUIRE (n.`registrationNumber`, n.`fullName`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `chunk-uuid-key` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE (n.`uuid`) IS NODE KEY OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `chunk-content-must-exist` IF NOT EXISTS FOR (n:`Chunk`) REQUIRE n.`content` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-id-and-publisher-key` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`id`, r.`publisher`) IS RELATIONSHIP KEY OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `published-catalog-id-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`catalogId` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-first-issued-must-exist` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE r.`firstIssued` IS NOT NULL",
+                        "CREATE CONSTRAINT `published-publisher-and-catalog-id-unique` IF NOT EXISTS FOR ()-[r:`PUBLISHED`]-() REQUIRE (r.`publisher`, r.`catalogId`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `has-content-enumeration-key` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`enumeration`) IS RELATIONSHIP KEY OPTIONS {indexProvider: 'range-1.0'}",
+                        "CREATE CONSTRAINT `has-content-example-unique` IF NOT EXISTS FOR ()-[r:`HAS_CHUNK`]-() REQUIRE (r.`example`) IS UNIQUE OPTIONS {indexProvider: 'range-1.0'}"));
 
-                                assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
-                            }));
+        @TestFactory
+        Stream<DynamicTest> generates_constraint_statements_when() {
+            return cases.map(testCase -> DynamicTest.dynamicTest(testCase.name, () -> {
+                var spec = read(BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
+                var result = CypherStatements.generateConstraints(spec);
+                assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
+            }));
         }
 
-        private ConstraintTestCase constraintTestCase(String inputFile, String... expected) {
-            return new ConstraintTestCase(inputFile, List.of(expected));
+        private ConstraintTestCase constraintTestCase(String name, String inputFile, String... expected) {
+            return new ConstraintTestCase(name, inputFile, List.of(expected));
         }
 
         private final class ConstraintTestCase {
+            private final String name;
             private final String inputFile;
             private final List<String> expected;
 
-            private ConstraintTestCase(String inputFile, List<String> expected) {
+            private ConstraintTestCase(String name, String inputFile, List<String> expected) {
+                this.name = name;
                 this.inputFile = inputFile;
                 this.expected = expected;
             }
@@ -202,64 +204,72 @@ class CypherStatementsTest {
     class IndexStatementTest {
         private static final String BASE_PATH = "/specs/indexes/";
 
-        @TestFactory
-        Stream<DynamicTest> generates_index_statements() {
-            return Stream.of(
-                            indexTestCase(
-                                    "range.yaml",
-                                    "CREATE RANGE INDEX `node-1` IF NOT EXISTS FOR (n:`Object`) ON (n.`name`)",
-                                    "CREATE RANGE INDEX `node-2` IF NOT EXISTS FOR (n:`Object`) ON (n.`active`, n.`number`)",
-                                    "CREATE RANGE INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`name`)",
-                                    "CREATE RANGE INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`active`, r.`number`)"),
-                            indexTestCase(
-                                    "text.yaml",
-                                    "CREATE TEXT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`id`",
-                                    "CREATE TEXT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`name` OPTIONS {indexProvider: 'text-1.0'}",
-                                    "CREATE TEXT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`name`",
-                                    "CREATE TEXT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`description` OPTIONS {indexProvider: 'text-1.0'}"),
-                            indexTestCase(
-                                    "point.yaml",
-                                    "CREATE POINT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`none`",
-                                    "CREATE POINT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}",
-                                    "CREATE POINT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`none`",
-                                    "CREATE POINT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}"),
-                            indexTestCase(
-                                    "fulltext.yaml",
-                                    "CREATE FULLTEXT INDEX `node-1-1` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`]",
-                                    "CREATE FULLTEXT INDEX `node-2-1` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`]",
-                                    "CREATE FULLTEXT INDEX `node-1-2` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`]",
-                                    "CREATE FULLTEXT INDEX `node-2-2` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`]",
-                                    "CREATE FULLTEXT INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`]",
-                                    "CREATE FULLTEXT INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`]"),
-                            indexTestCase(
-                                    "fulltext-options.yaml",
-                                    "CREATE FULLTEXT INDEX `node-1-1-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
-                                    "CREATE FULLTEXT INDEX `node-2-1-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
-                                    "CREATE FULLTEXT INDEX `node-1-2-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
-                                    "CREATE FULLTEXT INDEX `node-2-2-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
-                                    "CREATE FULLTEXT INDEX `rel-1-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
-                                    "CREATE FULLTEXT INDEX `rel-2-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}"),
-                            indexTestCase(
-                                    "vector.yaml",
-                                    "CREATE VECTOR INDEX `node` IF NOT EXISTS FOR (n:`Object`) ON n.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}",
-                                    "CREATE VECTOR INDEX `rel` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}"))
-                    .map(testCase -> DynamicTest.dynamicTest(String.format("from %s", testCase.inputFile), () -> {
-                        var spec = read(BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
-                        var result = CypherStatements.generateIndexes(spec);
+        private final Stream<IndexTestCase> cases = Stream.of(
+                indexTestCase(
+                        "range index",
+                        "range.yaml",
+                        "CREATE RANGE INDEX `node-1` IF NOT EXISTS FOR (n:`Object`) ON (n.`name`)",
+                        "CREATE RANGE INDEX `node-2` IF NOT EXISTS FOR (n:`Object`) ON (n.`active`, n.`number`)",
+                        "CREATE RANGE INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`name`)",
+                        "CREATE RANGE INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON (r.`active`, r.`number`)"),
+                indexTestCase(
+                        "text index (with and without options)",
+                        "text.yaml",
+                        "CREATE TEXT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`id`",
+                        "CREATE TEXT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`name` OPTIONS {indexProvider: 'text-1.0'}",
+                        "CREATE TEXT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`name`",
+                        "CREATE TEXT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`description` OPTIONS {indexProvider: 'text-1.0'}"),
+                indexTestCase(
+                        "point index (with and without options)",
+                        "point.yaml",
+                        "CREATE POINT INDEX `node-none` IF NOT EXISTS FOR (n:`Object`) ON n.`none`",
+                        "CREATE POINT INDEX `node-opts` IF NOT EXISTS FOR (n:`Object`) ON n.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}",
+                        "CREATE POINT INDEX `rel-none` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`none`",
+                        "CREATE POINT INDEX `rel-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`opts` OPTIONS {indexConfig: {`spatial.cartesian.min`: [-100.0, -100.0], `spatial.cartesian.max`: [100.0, 100.0]}}"),
+                indexTestCase(
+                        "fulltext index",
+                        "fulltext.yaml",
+                        "CREATE FULLTEXT INDEX `node-1-1` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`]",
+                        "CREATE FULLTEXT INDEX `node-2-1` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`]",
+                        "CREATE FULLTEXT INDEX `node-1-2` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`]",
+                        "CREATE FULLTEXT INDEX `node-2-2` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`]",
+                        "CREATE FULLTEXT INDEX `rel-1` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`]",
+                        "CREATE FULLTEXT INDEX `rel-2` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`]"),
+                indexTestCase(
+                        "fulltext index with options",
+                        "fulltext-options.yaml",
+                        "CREATE FULLTEXT INDEX `node-1-1-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                        "CREATE FULLTEXT INDEX `node-2-1-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                        "CREATE FULLTEXT INDEX `node-1-2-opts` IF NOT EXISTS FOR (n:`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                        "CREATE FULLTEXT INDEX `node-2-2-opts` IF NOT EXISTS FOR (n:`Unknown`|`Flying Object`) ON EACH [n.`summary`, n.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                        "CREATE FULLTEXT INDEX `rel-1-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}",
+                        "CREATE FULLTEXT INDEX `rel-2-opts` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON EACH [r.`summary`, r.`text`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english', `fulltext.eventually_consistent`: true}}"),
+                indexTestCase(
+                        "vector index with options",
+                        "vector.yaml",
+                        "CREATE VECTOR INDEX `node` IF NOT EXISTS FOR (n:`Object`) ON n.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}",
+                        "CREATE VECTOR INDEX `rel` IF NOT EXISTS FOR ()-[r:`RELATES_TO`]-() ON r.`embedding` OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'euclidean'}}"));
 
-                        assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
-                    }));
+        @TestFactory
+        Stream<DynamicTest> generates_index_statements_when() {
+            return cases.map(testCase -> DynamicTest.dynamicTest(testCase.name, () -> {
+                var spec = read(BASE_PATH + testCase.inputFile, ImportSpecificationDeserializer::deserialize);
+                var result = CypherStatements.generateIndexes(spec);
+                assertThat(result).containsExactlyInAnyOrderElementsOf(testCase.expected);
+            }));
         }
 
-        private IndexTestCase indexTestCase(String inputFile, String... expected) {
-            return new IndexTestCase(inputFile, List.of(expected));
+        private IndexTestCase indexTestCase(String name, String inputFile, String... expected) {
+            return new IndexTestCase(name, inputFile, List.of(expected));
         }
 
         private final class IndexTestCase {
+            private final String name;
             private final String inputFile;
             private final List<String> expected;
 
-            private IndexTestCase(String inputFile, List<String> expected) {
+            private IndexTestCase(String name, String inputFile, List<String> expected) {
+                this.name = name;
                 this.inputFile = inputFile;
                 this.expected = expected;
             }

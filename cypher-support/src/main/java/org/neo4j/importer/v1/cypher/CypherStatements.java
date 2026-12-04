@@ -423,8 +423,9 @@ public class CypherStatements {
         var schema = relationship.getSchema();
 
         schema.getRangeIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(IndexType.RANGE, index.getName(), R, relationship.getType())
-                        + constraintProperties(R, index.getProperties()))
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.RANGE, index.getName(), R, relationship.getType())
+                                + constraintProperties(R, index.getProperties()))
                 .forEach(statements::add);
 
         schema.getTextIndexes().stream()
@@ -434,22 +435,25 @@ public class CypherStatements {
                 .forEach(statements::add);
 
         schema.getPointIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(IndexType.POINT, index.getName(), R, relationship.getType())
-                        + constraintProperty(R, index.getProperty())
-                        + optionsExpression(index.getOptions()))
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.POINT, index.getName(), R, relationship.getType())
+                                + constraintProperty(R, index.getProperty())
+                                + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getFullTextIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(IndexType.FULLTEXT, index.getName(), R, relationship.getType())
-                        + "EACH " // full text is special case
-                        + fullTextProperties(R, index.getProperties())
-                        + optionsExpression(index.getOptions()))
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.FULLTEXT, index.getName(), R, relationship.getType())
+                                + "EACH " // full text is special case
+                                + fullTextProperties(R, index.getProperties())
+                                + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         schema.getVectorIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(IndexType.VECTOR, index.getName(), R, relationship.getType())
-                        + constraintProperty(R, index.getProperty())
-                        + optionsExpression(index.getOptions()))
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.VECTOR, index.getName(), R, relationship.getType())
+                                + constraintProperty(R, index.getProperty())
+                                + optionsExpression(index.getOptions()))
                 .forEach(statements::add);
 
         return statements;
