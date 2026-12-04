@@ -2827,10 +2827,10 @@ class ImportSpecificationDeserializerTest {
     void ignores_dimensionless_vector_property_in_type_constraints_when_dangling_property_is_defined(
             SpecFormat format, TestInfo testInfo) {
         assertThatThrownBy(() -> {
-            try (var reader = specReader(format, testInfo)) {
-                deserialize(reader);
-            }
-        })
+                    try (var reader = specReader(format, testInfo)) {
+                        deserialize(reader);
+                    }
+                })
                 .isInstanceOf(InvalidSpecificationException.class)
                 .hasMessageContainingAll(
                         "1 error(s)",
