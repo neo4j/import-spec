@@ -28,9 +28,8 @@ targets:
             property: embedding
             options:
               indexConfig:
-                vector:
-                  dimensions: 1536
-                  similarity_function: 'euclidean'
+                "vector.dimensions": 1536
+                "vector.similarity_function": 'euclidean'
   relationships:
     - name: object-relationships
       source: object-source
@@ -57,6 +56,5 @@ targets:
             property: embedding
             options:
               indexConfig:
-                vector:
-                  dimensions: 1536
-                  similarity_function: 'euclidean'
+                "vector.dimensions": 1536
+                "vector.similarity_function": 'euclidean'

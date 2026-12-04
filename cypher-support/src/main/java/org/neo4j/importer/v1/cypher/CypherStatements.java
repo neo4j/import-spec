@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.neo4j.cypherdsl.core.Cypher;
@@ -35,6 +36,7 @@ import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
 import org.neo4j.importer.v1.targets.EntityTarget;
 import org.neo4j.importer.v1.targets.NodeConstraint;
+import org.neo4j.importer.v1.targets.NodeFullTextIndex;
 import org.neo4j.importer.v1.targets.NodeTarget;
 import org.neo4j.importer.v1.targets.PropertyMapping;
 import org.neo4j.importer.v1.targets.PropertyType;
@@ -54,6 +56,12 @@ public class CypherStatements {
     private static final String IS_NOT_NULL = " IS NOT NULL";
     private static final String RELATIONSHIP = "RELATIONSHIP";
     private static final String NODE = "NODE";
+
+    private static final String RANGE = "RANGE";
+    private static final String TEXT = "TEXT";
+    private static final String POINT = "POINT";
+    private static final String FULLTEXT = "FULLTEXT";
+    private static final String VECTOR = "VECTOR";
 
     /**
      * Static class - do not call this
@@ -110,32 +118,38 @@ public class CypherStatements {
      * @return list of all CREATE CONSTRAINT statements
      */
     public static List<String> generateConstraints(ImportSpecification spec) {
-        var statements = new ArrayList<String>();
-
-        var targets = spec.getTargets();
-        targets.getNodes().stream()
-                .filter(NodeTarget::isActive)
-                .map(CypherStatements::generateNodeConstraints)
-                .forEach(statements::addAll);
-        targets.getRelationships().stream()
-                .filter(RelationshipTarget::isActive)
-                .map(CypherStatements::generateRelationshipConstraints)
-                .forEach(statements::addAll);
-        return statements;
+        return generateSchemaStatementsFrom(
+                spec, CypherStatements::generateNodeConstraints, CypherStatements::generateRelationshipConstraints);
     }
 
+    /**
+     * Generates all CREATE INDEX statements corresponding to what is declared by the
+     * provided {@link ImportSpecification} instance.
+     *
+     * @param spec the import specification
+     * @return list of all CREATE INDEX statements
+     */
     public static List<String> generateIndexes(ImportSpecification spec) {
+        return generateSchemaStatementsFrom(
+                spec, CypherStatements::generateNodeIndexes, CypherStatements::generateRelationshipIndexes);
+    }
+
+    private static List<String> generateSchemaStatementsFrom(
+            ImportSpecification spec,
+            Function<NodeTarget, List<String>> nodeGenerator,
+            Function<RelationshipTarget, List<String>> relationshipGenerator) {
         var statements = new ArrayList<String>();
 
         var targets = spec.getTargets();
         targets.getNodes().stream()
                 .filter(NodeTarget::isActive)
-                .map(CypherStatements::generateNodeIndexes)
+                .map(nodeGenerator)
                 .forEach(statements::addAll);
         targets.getRelationships().stream()
                 .filter(RelationshipTarget::isActive)
-                .map(CypherStatements::generateRelationshipIndexes)
+                .map(relationshipGenerator)
                 .forEach(statements::addAll);
+
         return statements;
     }
 
@@ -312,7 +326,7 @@ public class CypherStatements {
                 .map(constraint -> createNodeConstraintPattern(N, constraint)
                         + constraintProperties(N, constraint.getProperties())
                         + isKey(NODE)
-                        + constraintOptions(constraint.getOptions()))
+                        + optionsExpression(constraint.getOptions()))
                 .forEach(statements::add);
 
         schema.getExistenceConstraints().stream()
@@ -325,7 +339,7 @@ public class CypherStatements {
                 .map(constraint -> createNodeConstraintPattern(N, constraint)
                         + constraintProperties(N, constraint.getProperties())
                         + IS_UNIQUE
-                        + constraintOptions(constraint.getOptions()))
+                        + optionsExpression(constraint.getOptions()))
                 .forEach(statements::add);
         return statements;
     }
@@ -348,7 +362,7 @@ public class CypherStatements {
                 .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
                         + constraintProperties(R, constraint.getProperties())
                         + isKey(RELATIONSHIP)
-                        + constraintOptions(constraint.getOptions()))
+                        + optionsExpression(constraint.getOptions()))
                 .forEach(statements::add);
 
         schema.getExistenceConstraints().stream()
@@ -361,7 +375,7 @@ public class CypherStatements {
                 .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
                         + constraintProperties(R, constraint.getProperties())
                         + IS_UNIQUE
-                        + constraintOptions(constraint.getOptions()))
+                        + optionsExpression(constraint.getOptions()))
                 .forEach(statements::add);
         return statements;
     }
@@ -370,15 +384,34 @@ public class CypherStatements {
         var statements = new ArrayList<String>();
         var schema = node.getSchema();
 
-        schema.getRangeIndexes().stream().map(index -> "rangeIndex").forEach(statements::add);
+        schema.getRangeIndexes().stream()
+                .map(index -> createNodeIndexPattern("RANGE", index.getName(), N, index.getLabel())
+                        + constraintProperties(N, index.getProperties()))
+                .forEach(statements::add);
 
-        schema.getTextIndexes().stream().map(index -> "textIndex").forEach(statements::add);
+        schema.getTextIndexes().stream()
+                .map(index -> createNodeIndexPattern("TEXT", index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getPointIndexes().stream().map(index -> "pointIndex").forEach(statements::add);
+        schema.getPointIndexes().stream()
+                .map(index -> createNodeIndexPattern("POINT", index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getFullTextIndexes().stream().map(index -> "fullTextIndex").forEach(statements::add);
+        schema.getFullTextIndexes().stream()
+                .map(index -> createFullTextNodeIndexPattern(index, N)
+                        + fullTextProperties(N, index.getProperties())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getVectorIndexes().stream().map(index -> "vectorIndex").forEach(statements::add);
+        schema.getVectorIndexes().stream()
+                .map(index -> createNodeIndexPattern("VECTOR", index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
         return statements;
     }
@@ -387,15 +420,34 @@ public class CypherStatements {
         var statements = new ArrayList<String>();
         var schema = relationship.getSchema();
 
-        schema.getRangeIndexes().stream().map(index -> "rangeIndex").forEach(statements::add);
+        schema.getRangeIndexes().stream()
+                .map(index -> createRelationshipIndexPattern("RANGE", index.getName(), R, relationship.getType())
+                        + constraintProperties(R, index.getProperties()))
+                .forEach(statements::add);
 
-        schema.getTextIndexes().stream().map(index -> "textIndex").forEach(statements::add);
+        schema.getTextIndexes().stream()
+                .map(index -> createRelationshipIndexPattern("TEXT", index.getName(), R, relationship.getType())
+                        + constraintProperty(R, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getPointIndexes().stream().map(index -> "pointIndex").forEach(statements::add);
+        schema.getPointIndexes().stream()
+                .map(index -> createRelationshipIndexPattern("POINT", index.getName(), R, relationship.getType())
+                        + constraintProperty(R, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getFullTextIndexes().stream().map(index -> "fullTextIndex").forEach(statements::add);
+        schema.getFullTextIndexes().stream()
+                .map(index -> createFullTextRelationshipIndexPattern(index.getName(), R, relationship.getType())
+                        + fullTextProperties(R, index.getProperties())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
-        schema.getVectorIndexes().stream().map(index -> "vectorIndex").forEach(statements::add);
+        schema.getVectorIndexes().stream()
+                .map(index -> createRelationshipIndexPattern("VECTOR", index.getName(), R, relationship.getType())
+                        + constraintProperty(R, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
 
         return statements;
     }
@@ -417,6 +469,33 @@ public class CypherStatements {
         return String.format(
                 "CREATE CONSTRAINT %s IF NOT EXISTS FOR ()-[%s:%s]-() REQUIRE ",
                 sanitize(name), variable, sanitize(type));
+    }
+
+    private static String createNodeIndexPattern(String indexType, String name, String variable, String label) {
+        return String.format(
+                "CREATE %s INDEX %s IF NOT EXISTS FOR (%s:%s) ON ", indexType, sanitize(name), variable, sanitize(label));
+    }
+
+    private static String createRelationshipIndexPattern(String indexType, String name, String variable, String type) {
+        return String.format(
+                "CREATE %s INDEX %s IF NOT EXISTS FOR ()-[%s:%s]-() ON ", indexType, sanitize(name), variable, sanitize(type));
+    }
+
+    private static String createFullTextNodeIndexPattern(NodeFullTextIndex index, String variable) {
+        var labels = index.getLabels().stream().map(CypherStatements::sanitize).collect(Collectors.joining("|"));
+        return String.format(
+                "CREATE %S INDEX %s IF NOT EXISTS FOR (%s:%s) ON EACH ", FULLTEXT, sanitize(index.getName()), variable, labels);
+    }
+
+    private static String createFullTextRelationshipIndexPattern(String name, String variable, String type) {
+        return String.format(
+                "CREATE %s INDEX %s IF NOT EXISTS FOR ()-[%s:%s]-() ON EACH ", FULLTEXT, sanitize(name), variable, sanitize(type));
+    }
+
+    private static String fullTextProperties(String variable, List<String> properties) {
+        return properties.stream()
+                .map(property -> constraintProperty(variable, property))
+                .collect(Collectors.joining(", ", "[", "]"));
     }
 
     private static String constraintProperties(String on, List<String> properties) {
@@ -445,7 +524,7 @@ public class CypherStatements {
         return String.format(" IS %s KEY", keyConstraintType);
     }
 
-    private static String constraintOptions(Map<String, Object> options) {
+    private static String optionsExpression(Map<String, Object> options) {
         if (options.isEmpty()) {
             return "";
         }
