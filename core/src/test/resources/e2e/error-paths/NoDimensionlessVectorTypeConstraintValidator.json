@@ -1,0 +1,78 @@
+{
+  "version": "1",
+  "sources": [
+    {
+      "name": "a-source",
+      "type": "bigquery",
+      "query": "SELECT 1"
+    }
+  ],
+  "targets": {
+    "nodes": [
+      {
+        "name": "a-node",
+        "source": "a-source",
+        "labels": [
+          "Label"
+        ],
+        "properties": [
+          {
+            "source_field": "id",
+            "target_property": "id",
+            "target_property_type": "INTEGER"
+          },
+          {
+            "source_field": "embeddings",
+            "target_property": "embeddings",
+            "target_property_type": {
+              "name": "FLOAT_VECTOR",
+              "dimension": 0
+            }
+          }
+        ],
+        "schema": {
+          "type_constraints": [
+            {
+              "name": "node-type-embeddings",
+              "label": "Label",
+              "property": "embeddings"
+            }
+          ]
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "name": "a-relationship",
+        "source": "a-source",
+        "type": "REL",
+        "start_node_reference": "a-node",
+        "end_node_reference": "a-node",
+        "properties": [
+          {
+            "source_field": "id",
+            "target_property": "id",
+            "target_property_type": "INTEGER"
+          },
+          {
+            "source_field": "embeddings",
+            "target_property": "embeddings",
+            "target_property_type": {
+              "name": "FLOAT_VECTOR",
+              "dimension": 4097
+            }
+          }
+        ],
+        "schema": {
+          "type_constraints": [
+            {
+              "name": "relationship-type-embeddings",
+              "property": "embeddings"
+            }
+          ]
+        }
+      }
+    ],
+    "queries": []
+  }
+}
