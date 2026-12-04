@@ -70,8 +70,8 @@ targets:
               - summary
             options:
               indexConfig:
-                "fulltext.analyzer": "english"
-                "fulltext.eventually_consistent": yes
+                fulltext.analyzer: "english"
+                fulltext.eventually_consistent: yes
           - name: node-2-2-opts
             labels:
               - Unknown
@@ -112,12 +112,12 @@ targets:
             options:
               indexConfig:
                 "fulltext.analyzer": "english"
-                "fulltext.eventually_consistent": yes
+                fulltext.eventually_consistent: yes
           - name: rel-2-opts
             properties:
               - summary
               - text
             options:
               indexConfig:
-                "fulltext.analyzer": "english"
+                fulltext.analyzer: "english"
                 "fulltext.eventually_consistent": yes
