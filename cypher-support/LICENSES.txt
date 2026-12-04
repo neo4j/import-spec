@@ -13,6 +13,7 @@ Apache Software License, Version 2.0
   JSON Small and Fast Parser
   json-path
   JsonSchemaValidator
+  org.apiguardian:apiguardian-api
   SnakeYAML
 ------------------------------------------------------------------------------
 

@@ -1,0 +1,60 @@
+version: '1'
+sources:
+  - name: object-source
+    type: jdbc
+    sql: SELECT * FROM example.objects
+targets:
+  nodes:
+    - name: object-nodes
+      source: object-source
+      labels:
+        - Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_embedding
+          target_property: embedding
+          target_property_type: FLOAT_ARRAY
+      schema:
+        key_constraints:
+          - name: k
+            label: Object
+            properties:
+              - id
+        vector_indexes:
+          - name: node
+            label: Object
+            property: embedding
+            options:
+              indexConfig:
+                "vector.dimensions": 1536
+                "vector.similarity_function": 'euclidean'
+  relationships:
+    - name: object-relationships
+      source: object-source
+      type: RELATES_TO
+      start_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      end_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      properties:
+        - source_field: object_embedding
+          target_property: embedding
+          target_property_type:
+            name: FLOAT_VECTOR
+            dimension: 1536
+      schema:
+        vector_indexes:
+          - name: rel
+            property: embedding
+            options:
+              indexConfig:
+                "vector.dimensions": 1536
+                "vector.similarity_function": 'euclidean'

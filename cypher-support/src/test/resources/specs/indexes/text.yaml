@@ -1,0 +1,62 @@
+version: '1'
+sources:
+  - name: object-source
+    type: jdbc
+    sql: SELECT * FROM example.objects
+targets:
+  nodes:
+    - name: object-nodes
+      source: object-source
+      labels:
+        - Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_name
+          target_property: name
+          target_property_type: STRING
+      schema:
+        key_constraints:
+          - name: k
+            label: Object
+            properties:
+              - id
+        text_indexes:
+          - name: node-none
+            label: Object
+            property: id
+          - name: node-opts
+            label: Object
+            property: name
+            options:
+              indexProvider: text-1.0
+  relationships:
+    - name: object-relationships
+      source: object-source
+      type: RELATES_TO
+      start_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      end_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      properties:
+        - source_field: object_name
+          target_property: name
+          target_property_type: STRING
+        - source_field: object_description
+          target_property: description
+          target_property_type: STRING
+      schema:
+        text_indexes:
+          - name: rel-none
+            property: name
+          - name: rel-opts
+            property: description
+            options:
+              indexProvider: text-1.0
