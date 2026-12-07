@@ -23,9 +23,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -47,8 +45,10 @@ import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
 import org.neo4j.driver.types.MapAccessor;
+import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.ImportSpecificationDeserializer;
 import org.neo4j.importer.v1.actions.plugin.CypherAction;
+import org.neo4j.importer.v1.cypher.CypherStatements;
 import org.neo4j.importer.v1.pipeline.ActionStep;
 import org.neo4j.importer.v1.pipeline.EntityTargetStep;
 import org.neo4j.importer.v1.pipeline.ImportExecutionPlan;
@@ -62,7 +62,6 @@ import org.neo4j.importer.v1.sources.Source;
 import org.neo4j.importer.v1.sources.SourceProvider;
 import org.neo4j.importer.v1.targets.NodeMatchMode;
 import org.neo4j.importer.v1.targets.PropertyMapping;
-import org.neo4j.importer.v1.targets.PropertyType;
 import org.neo4j.importer.v1.targets.WriteMode;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -110,8 +109,9 @@ public class SparkExampleIT {
                 assertThat(stream).isNotNull();
 
                 try (var reader = new InputStreamReader(stream)) {
-                    var importPipeline = ImportPipeline.of(ImportSpecificationDeserializer.deserialize(reader));
-                    runSparkImport(driver, importPipeline.executionPlan());
+                    var spec = ImportSpecificationDeserializer.deserialize(reader);
+                    createSchema(driver, spec);
+                    runSparkImport(driver, ImportPipeline.of(spec).executionPlan());
                 }
             }
 
@@ -124,6 +124,15 @@ public class SparkExampleIT {
             assertRelationshipCount(driver, "Actor", "ACTED_IN", "Movie", 5462L);
             assertRelationshipCount(driver, "Movie", "IN_CATEGORY", "Category", 1000L);
             assertRelationshipCount(driver, "Customer", "HAS_RENTED", "Movie", 16044L);
+        }
+    }
+
+    private static void createSchema(Driver driver, ImportSpecification spec) {
+        try (var session = driver.session()) {
+            Stream.concat(
+                            CypherStatements.generateConstraints(spec).stream(),
+                            CypherStatements.generateIndexes(spec).stream())
+                    .forEach(statement -> session.run(statement).consume());
         }
     }
 
@@ -188,7 +197,6 @@ public class SparkExampleIT {
                 .write()
                 .format(NEO4J_DATASOURCE)
                 .mode(saveMode(node.writeMode()))
-                .option("script", String.join(";\n", schemaStatements(node)))
                 .option("labels", labels(node))
                 .option("node.keys", keys(node))
                 .save());
@@ -205,7 +213,6 @@ public class SparkExampleIT {
                 .write()
                 .format(NEO4J_DATASOURCE)
                 .mode(saveMode(relationship.writeMode()))
-                .option("script", String.join(";\n", schemaStatements(relationship)))
                 .option("relationship", relationship.type())
                 .option("relationship.save.strategy", "keys")
                 .option("relationship.properties", properties(relationship))
@@ -301,122 +308,6 @@ public class SparkExampleIT {
 
     private static Column toSourceColumn(PropertyMapping mapping) {
         return new Column(mapping.getSourceField());
-    }
-
-    private List<String> schemaStatements(NodeTargetStep step) {
-        var schema = step.schema();
-        if (schema == null) {
-            return Collections.emptyList();
-        }
-        var statements = new ArrayList<String>();
-        statements.addAll(schema.getKeyConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE (%s) IS NODE KEY"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(constraint.getLabel()),
-                                constraint.getProperties().stream()
-                                        .map(SparkExampleIT::sanitize)
-                                        .map(prop -> "%s.%s".formatted("n", prop))
-                                        .collect(Collectors.joining(","))))
-                .toList());
-        statements.addAll(schema.getUniqueConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE (%s) IS UNIQUE"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(constraint.getLabel()),
-                                constraint.getProperties().stream()
-                                        .map(SparkExampleIT::sanitize)
-                                        .map(prop -> "%s.%s".formatted("n", prop))
-                                        .collect(Collectors.joining(","))))
-                .toList());
-        Map<String, PropertyType> propertyTypes = step.propertyTypes();
-        statements.addAll(schema.getTypeConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE n.%s IS :: %s"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(constraint.getLabel()),
-                                sanitize(constraint.getProperty()),
-                                propertyType(propertyTypes.get(constraint.getProperty()))))
-                .toList());
-        return statements;
-    }
-
-    private List<String> schemaStatements(RelationshipTargetStep step) {
-        var schema = step.schema();
-        if (schema == null) {
-            return Collections.emptyList();
-        }
-        var statements = new ArrayList<String>();
-        statements.addAll(schema.getKeyConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE (%s) IS RELATIONSHIP KEY"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(step.type()),
-                                constraint.getProperties().stream()
-                                        .map(SparkExampleIT::sanitize)
-                                        .map(prop -> "%s.%s".formatted("r", prop))
-                                        .collect(Collectors.joining(","))))
-                .toList());
-        statements.addAll(schema.getUniqueConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE (%s) IS UNIQUE"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(step.type()),
-                                constraint.getProperties().stream()
-                                        .map(SparkExampleIT::sanitize)
-                                        .map(prop -> "%s.%s".formatted("r", prop))
-                                        .collect(Collectors.joining(","))))
-                .toList());
-        Map<String, PropertyType> propertyTypes = step.propertyTypes();
-        statements.addAll(schema.getTypeConstraints().stream()
-                .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE r.%s IS :: %s"
-                        .formatted(
-                                constraint.getName(),
-                                sanitize(step.type()),
-                                sanitize(constraint.getProperty()),
-                                propertyType(propertyTypes.get(constraint.getProperty()))))
-                .toList());
-        return statements;
-    }
-
-    private static String sanitize(String element) {
-        var result = SchemaNames.sanitize(element);
-        assertThat(result).isPresent();
-        return result.get();
-    }
-
-    private static String propertyType(PropertyType propertyType) {
-        return switch (propertyType.getName()) {
-            case BOOLEAN -> "BOOLEAN";
-            case BOOLEAN_ARRAY -> "LIST<BOOLEAN NOT NULL>";
-            case DATE -> "DATE";
-            case DATE_ARRAY -> "LIST<DATE NOT NULL>";
-            case DURATION -> "DURATION";
-            case DURATION_ARRAY -> "LIST<DURATION NOT NULL>";
-            case FLOAT -> "FLOAT";
-            case FLOAT_ARRAY -> "LIST<FLOAT NOT NULL>";
-            case INTEGER -> "INTEGER";
-            case INTEGER_ARRAY -> "LIST<INTEGER NOT NULL>";
-            case LOCAL_DATETIME -> "LOCAL DATETIME";
-            case LOCAL_DATETIME_ARRAY -> "LIST<LOCAL DATETIME NOT NULL>";
-            case LOCAL_TIME -> "LOCAL TIME";
-            case LOCAL_TIME_ARRAY -> "LIST<LOCAL TIME NOT NULL>";
-            case POINT -> "POINT";
-            case POINT_ARRAY -> "LIST<POINT NOT NULL>";
-            case STRING -> "STRING";
-            case STRING_ARRAY -> "LIST<STRING NOT NULL>";
-            case ZONED_DATETIME -> "ZONED DATETIME";
-            case ZONED_DATETIME_ARRAY -> "LIST<ZONED DATETIME NOT NULL>";
-            case ZONED_TIME -> "ZONED TIME";
-            case ZONED_TIME_ARRAY -> "LIST<ZONED TIME NOT NULL>";
-            case INTEGER_VECTOR -> String.format("VECTOR<INTEGER>(%d)", propertyType.getDimension());
-            case FLOAT_VECTOR -> String.format("VECTOR<FLOAT>(%d)", propertyType.getDimension());
-            case INTEGER32_VECTOR -> String.format("VECTOR<INTEGER32>(%d)", propertyType.getDimension());
-            case FLOAT32_VECTOR -> String.format("VECTOR<FLOAT32>(%d)", propertyType.getDimension());
-            case INTEGER8_VECTOR -> String.format("VECTOR<INTEGER8>(%d)", propertyType.getDimension());
-            case INTEGER16_VECTOR -> String.format("VECTOR<INTEGER16>(%d)", propertyType.getDimension());
-            default -> throw new IllegalArgumentException(String.format("Unsupported property type: %s", propertyType));
-        };
     }
 
     private static void runAction(CypherAction cypherAction, Driver driver) {
