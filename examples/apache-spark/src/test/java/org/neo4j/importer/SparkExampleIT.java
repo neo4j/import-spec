@@ -129,10 +129,7 @@ public class SparkExampleIT {
 
     private static void createSchema(Driver driver, ImportSpecification spec) {
         try (var session = driver.session()) {
-            Stream.concat(
-                            CypherStatements.generateConstraints(spec).stream(),
-                            CypherStatements.generateIndexes(spec).stream())
-                    .forEach(statement -> session.run(statement).consume());
+            CypherStatements.generateSchema(spec).forEach(statement -> session.run(statement).consume());
         }
     }
 

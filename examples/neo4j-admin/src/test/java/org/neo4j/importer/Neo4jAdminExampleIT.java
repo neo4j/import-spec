@@ -326,10 +326,7 @@ public class Neo4jAdminExampleIT {
         }
 
         private void createSchemaFile(ImportSpecification specification) throws IOException {
-            var schemaStatements = Stream.concat(
-                            CypherStatements.generateConstraints(specification).stream(),
-                            CypherStatements.generateIndexes(specification).stream())
-                    .toList();
+            var schemaStatements = CypherStatements.generateSchema(specification);
             if (schemaStatements.isEmpty()) {
                 return;
             }
