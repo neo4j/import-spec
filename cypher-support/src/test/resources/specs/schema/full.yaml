@@ -1,0 +1,230 @@
+version: '1'
+sources:
+  - name: source
+    type: jdbc
+    sql: SELECT * FROM db
+targets:
+  nodes:
+    - name: nodes-nope
+      source: source
+      labels:
+        - Nope
+      properties:
+        - source_field: uuid-nope
+          target_property: uuid-nope
+          target_property_type: STRING
+        - source_field: age-nope
+          target_property: age-nope
+          target_property_type: INTEGER
+        - source_field: description-nope
+          target_property: description-nope
+          target_property_type: STRING
+        - source_field: embedding-nope
+          target_property: embedding-nope
+          target_property_type:
+            name: FLOAT32_VECTOR
+            dimension: 768
+      schema:
+        type_constraints:
+          - name: nodes-uuid-nope-type
+            label: Nope
+            property: uuid-nope
+          - name: nodes-age-nope-type
+            label: Nope
+            property: age-nope
+          - name: nodes-description-nope-type
+            label: Nope
+            property: description-nope
+          - name: nodes-embedding-nope-type
+            label: Nope
+            property: embedding-nope
+        key_constraints:
+          - name: nodes-uuid-nope-key
+            label: Nope
+            properties:
+              - uuid-nope
+        existence_constraints:
+          - name: nodes-age-nope-exists
+            label: Nope
+            property: age-nope
+          - name: nodes-description-nope-exists
+            label: Nope
+            property: description-nope
+          - name: nodes-embedding-nope-exists
+            label: Nope
+            property: embedding-nope
+        range_indexes:
+          - name: nodes-age-nope-range-index
+            label: Nope
+            properties:
+              - age-nope
+        text_indexes:
+          - name: nodes-description-nope-text-index
+            label: Nope
+            property: description-nope
+        vector_indexes:
+          - name: nodes-embedding-nope-index
+            label: Nope
+            property: embedding-nope
+            options:
+              indexConfig:
+                vector.dimensions: 768
+                vector.similarity_function: 'euclidean'
+    - name: nodes-select-me
+      source: source
+      labels:
+        - Selected
+      properties:
+        - source_field: uuid-select-me
+          target_property: uuid-select-me
+          target_property_type: STRING
+        - source_field: age-select-me
+          target_property: age-select-me
+          target_property_type: INTEGER
+        - source_field: description-select-me
+          target_property: description-select-me
+          target_property_type: STRING
+        - source_field: embedding-select-me
+          target_property: embedding-select-me
+          target_property_type:
+            name: FLOAT32_VECTOR
+            dimension: 768
+      schema:
+        type_constraints:
+          - name: nodes-uuid-select-me-type
+            label: Selected
+            property: uuid-select-me
+          - name: nodes-age-select-me-type
+            label: Selected
+            property: age-select-me
+          - name: nodes-description-select-me-type
+            label: Selected
+            property: description-select-me
+          - name: nodes-embedding-select-me-type
+            label: Selected
+            property: embedding-select-me
+        key_constraints:
+          - name: nodes-uuid-select-me-key
+            label: Selected
+            properties:
+              - uuid-select-me
+        existence_constraints:
+          - name: nodes-age-select-me-exists
+            label: Selected
+            property: age-select-me
+          - name: nodes-description-select-me-exists
+            label: Selected
+            property: description-select-me
+          - name: nodes-embedding-select-me-exists
+            label: Selected
+            property: embedding-select-me
+        range_indexes:
+          - name: nodes-age-select-me-range-index
+            label: Selected
+            properties:
+              - age-select-me
+        text_indexes:
+          - name: nodes-description-select-me-text-index
+            label: Selected
+            property: description-select-me
+        vector_indexes:
+          - name: nodes-embedding-select-me-index
+            label: Selected
+            property: embedding-select-me
+            options:
+              indexConfig:
+                vector.dimensions: 768
+                vector.similarity_function: 'euclidean'
+  relationships:
+    - name: rels-nope
+      source: source
+      type: IS_NOPE
+      start_node_reference:
+        name: nodes-nope
+        key_mappings:
+          - source_field: uuid-nope
+            node_property: uuid-nope
+      end_node_reference:
+        name: nodes-nope
+        key_mappings:
+          - source_field: uuid-nope
+            node_property: uuid-nope
+      properties:
+        - source_field: duration-nope
+          target_property: duration-nope
+          target_property_type: DURATION
+        - source_field: position-nope
+          target_property: position-nope
+          target_property_type: POINT
+      schema:
+        type_constraints:
+          - name: rel-duration-nope-type
+            property: duration-nope
+          - name: rel-position-nope-type
+            property: position-nope
+        existence_constraints:
+          - name: rel-duration-nope-exists
+            property: duration-nope
+          - name: rel-position-nope-exists
+            property: position-nope
+        unique_constraints:
+          - name: rel-duration-nope-unique
+            properties:
+              - duration-nope
+        point_indexes:
+          - name: rel-position-nope-index
+            property: position-nope
+            options:
+              indexConfig:
+                spatial.cartesian.min:
+                  - -100.0
+                  - -100.0
+                spatial.cartesian.max:
+                  - 100.0
+                  - 100.0
+    - name: rels-select-me
+      source: source
+      type: IS_SELECTED
+      start_node_reference:
+        name: nodes-select-me
+        key_mappings:
+          - source_field: uuid-select-me
+            node_property: uuid-select-me
+      end_node_reference:
+        name: nodes-select-me
+        key_mappings:
+          - source_field: uuid-select-me
+            node_property: uuid-select-me
+      properties:
+        - source_field: duration-select-me
+          target_property: duration-select-me
+          target_property_type: DURATION
+        - source_field: position-select-me
+          target_property: position-select-me
+          target_property_type: POINT
+      schema:
+        type_constraints:
+          - name: rel-duration-select-me-type
+            property: duration-select-me
+          - name: rel-position-select-me-type
+            property: position-select-me
+        existence_constraints:
+          - name: rel-duration-select-me-exists
+            property: duration-select-me
+          - name: rel-position-select-me-exists
+            property: position-select-me
+        unique_constraints:
+          - name: rel-duration-select-me-unique
+            properties:
+              - duration-select-me
+        point_indexes:
+          - name: rel-position-select-me-index
+            property: position-select-me
+            options:
+              indexConfig:
+                spatial.cartesian.min:
+                  - -100.0
+                  - -100.0
+                spatial.cartesian.max:
+                  - 100.0
+                  - 100.0

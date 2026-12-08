@@ -113,8 +113,8 @@ public class CypherStatements {
     }
 
     /**
-     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements corresponding to what
-     * is declared by the provided {@link ImportSpecification} instance.
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
+     * corresponding to what is declared by the provided {@link ImportSpecification} instance.
      *
      * @param spec the import specification
      * @return list of all CREATE CONSTRAINT and CREATE INDEX statements
@@ -146,6 +146,209 @@ public class CypherStatements {
     public static List<String> generateIndexes(ImportSpecification spec) {
         return generateSchemaStatementsFrom(
                 spec, CypherStatements::generateNodeIndexes, CypherStatements::generateRelationshipIndexes);
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
+     * corresponding to what is declared by the provided {@link NodeTarget}.
+     *
+     * @param node the node target to extract schema from
+     * @return list of that node's CREATE CONSTRAINT and CREATE INDEX statements
+     */
+    public static List<String> generateNodeSchema(NodeTarget node) {
+        return Stream.concat(generateNodeConstraints(node).stream(), generateNodeIndexes(node).stream())
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
+     * provided {@link NodeTarget}.
+     *
+     * @param node the node target to extract schema from
+     * @return list of that node's CREATE CONSTRAINT statements
+     */
+    public static List<String> generateNodeConstraints(NodeTarget node) {
+        var statements = new ArrayList<String>();
+        var schema = node.getSchema();
+
+        schema.getTypeConstraints().stream()
+                .map(constraint -> {
+                    var property = findPropertyMapping(node, constraint.getProperty());
+                    var propertyType = property.getTargetPropertyType();
+                    return createNodeConstraintPattern(N, constraint)
+                            + constraintProperty(N, property.getTargetProperty())
+                            + isType(propertyType.getName(), propertyType);
+                })
+                .forEach(statements::add);
+
+        schema.getKeyConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperties(N, constraint.getProperties())
+                        + isKey(NODE)
+                        + optionsExpression(constraint.getOptions()))
+                .forEach(statements::add);
+
+        schema.getExistenceConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperty(N, constraint.getProperty())
+                        + IS_NOT_NULL)
+                .forEach(statements::add);
+
+        schema.getUniqueConstraints().stream()
+                .map(constraint -> createNodeConstraintPattern(N, constraint)
+                        + constraintProperties(N, constraint.getProperties())
+                        + IS_UNIQUE
+                        + optionsExpression(constraint.getOptions()))
+                .forEach(statements::add);
+        return statements;
+    }
+
+    /**
+     * Generates all the CREATE INDEX statements corresponding to what is declared by the
+     * provided {@link NodeTarget}.
+     *
+     * @param node the node target to extract schema from
+     * @return list of that node's CREATE INDEX statements
+     */
+    public static List<String> generateNodeIndexes(NodeTarget node) {
+        var statements = new ArrayList<String>();
+        var schema = node.getSchema();
+
+        schema.getRangeIndexes().stream()
+                .map(index -> createNodeIndexPattern(IndexType.RANGE, index.getName(), N, index.getLabel())
+                        + constraintProperties(N, index.getProperties()))
+                .forEach(statements::add);
+
+        schema.getTextIndexes().stream()
+                .map(index -> createNodeIndexPattern(IndexType.TEXT, index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getPointIndexes().stream()
+                .map(index -> createNodeIndexPattern(IndexType.POINT, index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getFullTextIndexes().stream()
+                .map(index -> createFullTextNodeIndexPattern(index, N)
+                        + fullTextProperties(N, index.getProperties())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getVectorIndexes().stream()
+                .map(index -> createNodeIndexPattern(IndexType.VECTOR, index.getName(), N, index.getLabel())
+                        + constraintProperty(N, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        return statements;
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
+     * corresponding to what is declared by the provided {@link RelationshipTarget}.
+     *
+     * @param relationship the relationship target to extract schema from
+     * @return list of that relationship's CREATE CONSTRAINT and CREATE INDEX statements
+     */
+    public static List<String> generateRelationshipSchema(RelationshipTarget relationship) {
+        return Stream.concat(
+                        generateRelationshipConstraints(relationship).stream(),
+                        generateRelationshipIndexes(relationship).stream())
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
+     * provided {@link RelationshipTarget}.
+     *
+     * @param relationship the relationship target to extract schema from
+     * @return list of that relationship's CREATE CONSTRAINT statements
+     */
+    public static List<String> generateRelationshipConstraints(RelationshipTarget relationship) {
+        var statements = new ArrayList<String>();
+
+        var schema = relationship.getSchema();
+        schema.getTypeConstraints().stream()
+                .map(constraint -> {
+                    var property = findPropertyMapping(relationship, constraint.getProperty());
+                    var propertyType = property.getTargetPropertyType();
+                    return createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                            + constraintProperty(R, property.getTargetProperty())
+                            + isType(propertyType.getName(), propertyType);
+                })
+                .forEach(statements::add);
+
+        schema.getKeyConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperties(R, constraint.getProperties())
+                        + isKey(RELATIONSHIP)
+                        + optionsExpression(constraint.getOptions()))
+                .forEach(statements::add);
+
+        schema.getExistenceConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperty(R, constraint.getProperty())
+                        + IS_NOT_NULL)
+                .forEach(statements::add);
+
+        schema.getUniqueConstraints().stream()
+                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
+                        + constraintProperties(R, constraint.getProperties())
+                        + IS_UNIQUE
+                        + optionsExpression(constraint.getOptions()))
+                .forEach(statements::add);
+        return statements;
+    }
+
+    /**
+     * Generates all the CREATE INDEX statements corresponding to what is declared by the
+     * provided {@link RelationshipTarget}.
+     *
+     * @param relationship the relationship target to extract schema from
+     * @return list of that relationship's CREATE INDEX statements
+     */
+    public static List<String> generateRelationshipIndexes(RelationshipTarget relationship) {
+        var statements = new ArrayList<String>();
+        var schema = relationship.getSchema();
+
+        schema.getRangeIndexes().stream()
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.RANGE, index.getName(), R, relationship.getType())
+                                + constraintProperties(R, index.getProperties()))
+                .forEach(statements::add);
+
+        schema.getTextIndexes().stream()
+                .map(index -> createRelationshipIndexPattern(IndexType.TEXT, index.getName(), R, relationship.getType())
+                        + constraintProperty(R, index.getProperty())
+                        + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getPointIndexes().stream()
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.POINT, index.getName(), R, relationship.getType())
+                                + constraintProperty(R, index.getProperty())
+                                + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getFullTextIndexes().stream()
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.FULLTEXT, index.getName(), R, relationship.getType())
+                                + "EACH " // full text is special case
+                                + fullTextProperties(R, index.getProperties())
+                                + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        schema.getVectorIndexes().stream()
+                .map(index ->
+                        createRelationshipIndexPattern(IndexType.VECTOR, index.getName(), R, relationship.getType())
+                                + constraintProperty(R, index.getProperty())
+                                + optionsExpression(index.getOptions()))
+                .forEach(statements::add);
+
+        return statements;
     }
 
     private static List<String> generateSchemaStatementsFrom(
@@ -320,155 +523,6 @@ public class CypherStatements {
                 return "LIST<ZONED TIME NOT NULL>";
         }
         throw new IllegalArgumentException(String.format("Unsupported property type: %s", propertyType));
-    }
-
-    private static List<String> generateNodeConstraints(NodeTarget node) {
-        var statements = new ArrayList<String>();
-        var schema = node.getSchema();
-
-        schema.getTypeConstraints().stream()
-                .map(constraint -> {
-                    var property = findPropertyMapping(node, constraint.getProperty());
-                    var propertyType = property.getTargetPropertyType();
-                    return createNodeConstraintPattern(N, constraint)
-                            + constraintProperty(N, property.getTargetProperty())
-                            + isType(propertyType.getName(), propertyType);
-                })
-                .forEach(statements::add);
-
-        schema.getKeyConstraints().stream()
-                .map(constraint -> createNodeConstraintPattern(N, constraint)
-                        + constraintProperties(N, constraint.getProperties())
-                        + isKey(NODE)
-                        + optionsExpression(constraint.getOptions()))
-                .forEach(statements::add);
-
-        schema.getExistenceConstraints().stream()
-                .map(constraint -> createNodeConstraintPattern(N, constraint)
-                        + constraintProperty(N, constraint.getProperty())
-                        + IS_NOT_NULL)
-                .forEach(statements::add);
-
-        schema.getUniqueConstraints().stream()
-                .map(constraint -> createNodeConstraintPattern(N, constraint)
-                        + constraintProperties(N, constraint.getProperties())
-                        + IS_UNIQUE
-                        + optionsExpression(constraint.getOptions()))
-                .forEach(statements::add);
-        return statements;
-    }
-
-    private static List<String> generateRelationshipConstraints(RelationshipTarget relationship) {
-        var statements = new ArrayList<String>();
-
-        var schema = relationship.getSchema();
-        schema.getTypeConstraints().stream()
-                .map(constraint -> {
-                    var property = findPropertyMapping(relationship, constraint.getProperty());
-                    var propertyType = property.getTargetPropertyType();
-                    return createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
-                            + constraintProperty(R, property.getTargetProperty())
-                            + isType(propertyType.getName(), propertyType);
-                })
-                .forEach(statements::add);
-
-        schema.getKeyConstraints().stream()
-                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
-                        + constraintProperties(R, constraint.getProperties())
-                        + isKey(RELATIONSHIP)
-                        + optionsExpression(constraint.getOptions()))
-                .forEach(statements::add);
-
-        schema.getExistenceConstraints().stream()
-                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
-                        + constraintProperty(R, constraint.getProperty())
-                        + IS_NOT_NULL)
-                .forEach(statements::add);
-
-        schema.getUniqueConstraints().stream()
-                .map(constraint -> createRelationshipConstraintPattern(R, constraint.getName(), relationship.getType())
-                        + constraintProperties(R, constraint.getProperties())
-                        + IS_UNIQUE
-                        + optionsExpression(constraint.getOptions()))
-                .forEach(statements::add);
-        return statements;
-    }
-
-    private static List<String> generateNodeIndexes(NodeTarget node) {
-        var statements = new ArrayList<String>();
-        var schema = node.getSchema();
-
-        schema.getRangeIndexes().stream()
-                .map(index -> createNodeIndexPattern(IndexType.RANGE, index.getName(), N, index.getLabel())
-                        + constraintProperties(N, index.getProperties()))
-                .forEach(statements::add);
-
-        schema.getTextIndexes().stream()
-                .map(index -> createNodeIndexPattern(IndexType.TEXT, index.getName(), N, index.getLabel())
-                        + constraintProperty(N, index.getProperty())
-                        + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getPointIndexes().stream()
-                .map(index -> createNodeIndexPattern(IndexType.POINT, index.getName(), N, index.getLabel())
-                        + constraintProperty(N, index.getProperty())
-                        + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getFullTextIndexes().stream()
-                .map(index -> createFullTextNodeIndexPattern(index, N)
-                        + fullTextProperties(N, index.getProperties())
-                        + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getVectorIndexes().stream()
-                .map(index -> createNodeIndexPattern(IndexType.VECTOR, index.getName(), N, index.getLabel())
-                        + constraintProperty(N, index.getProperty())
-                        + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        return statements;
-    }
-
-    private static List<String> generateRelationshipIndexes(RelationshipTarget relationship) {
-        var statements = new ArrayList<String>();
-        var schema = relationship.getSchema();
-
-        schema.getRangeIndexes().stream()
-                .map(index ->
-                        createRelationshipIndexPattern(IndexType.RANGE, index.getName(), R, relationship.getType())
-                                + constraintProperties(R, index.getProperties()))
-                .forEach(statements::add);
-
-        schema.getTextIndexes().stream()
-                .map(index -> createRelationshipIndexPattern(IndexType.TEXT, index.getName(), R, relationship.getType())
-                        + constraintProperty(R, index.getProperty())
-                        + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getPointIndexes().stream()
-                .map(index ->
-                        createRelationshipIndexPattern(IndexType.POINT, index.getName(), R, relationship.getType())
-                                + constraintProperty(R, index.getProperty())
-                                + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getFullTextIndexes().stream()
-                .map(index ->
-                        createRelationshipIndexPattern(IndexType.FULLTEXT, index.getName(), R, relationship.getType())
-                                + "EACH " // full text is special case
-                                + fullTextProperties(R, index.getProperties())
-                                + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        schema.getVectorIndexes().stream()
-                .map(index ->
-                        createRelationshipIndexPattern(IndexType.VECTOR, index.getName(), R, relationship.getType())
-                                + constraintProperty(R, index.getProperty())
-                                + optionsExpression(index.getOptions()))
-                .forEach(statements::add);
-
-        return statements;
     }
 
     private static PropertyMapping findPropertyMapping(EntityTarget entity, String property) {
