@@ -34,12 +34,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.neo4j.cypherdsl.core.Cypher;
-import org.neo4j.cypherdsl.core.internal.SchemaNames;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
@@ -50,13 +48,12 @@ import org.neo4j.importer.v1.ImportSpecificationDeserializer;
 import org.neo4j.importer.v1.actions.Action;
 import org.neo4j.importer.v1.actions.ActionStage;
 import org.neo4j.importer.v1.actions.plugin.CypherAction;
+import org.neo4j.importer.v1.cypher.CypherStatements;
 import org.neo4j.importer.v1.sources.Source;
 import org.neo4j.importer.v1.sources.SourceProvider;
-import org.neo4j.importer.v1.targets.EntityTarget;
 import org.neo4j.importer.v1.targets.NodeSchema;
 import org.neo4j.importer.v1.targets.NodeTarget;
 import org.neo4j.importer.v1.targets.PropertyMapping;
-import org.neo4j.importer.v1.targets.PropertyType;
 import org.neo4j.importer.v1.targets.RelationshipSchema;
 import org.neo4j.importer.v1.targets.RelationshipTarget;
 import org.neo4j.importer.v1.targets.Target;
@@ -328,8 +325,7 @@ public class Neo4jAdminExampleIT {
         }
 
         private void createSchemaFile(ImportSpecification specification) throws IOException {
-            var schemaStatements =
-                    generateSchemaStatements(specification.getTargets().getAllActive());
+            var schemaStatements = CypherStatements.generateSchema(specification);
             if (schemaStatements.isEmpty()) {
                 return;
             }
@@ -508,185 +504,6 @@ public class Neo4jAdminExampleIT {
 
         private static String idSpaceFor(String id, NodeTarget nodeTarget) {
             return ":%s(%s-%s)".formatted(id, nodeTarget.getName(), String.join("|", nodeTarget.getLabels()));
-        }
-
-        private static List<String> generateSchemaStatements(List<? extends Target> targets) {
-            return targets.stream()
-                    .flatMap(target -> switch (target) {
-                        case NodeTarget nodeTarget -> generateNodeSchemaStatements(nodeTarget);
-                        case RelationshipTarget relationshipTarget ->
-                            generateRelationshipSchemaStatements(relationshipTarget);
-                        default -> Stream.empty();
-                    })
-                    .toList();
-        }
-
-        private static Stream<String> generateNodeSchemaStatements(NodeTarget nodeTarget) {
-            var statements = new ArrayList<String>();
-            statements.addAll(nodeTarget.getSchema().getKeyConstraints().stream()
-                    .map(constraint -> Map.entry("n", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR (%s:%s) REQUIRE (%s) IS NODE KEY"
-                            .formatted(
-                                    generateName(
-                                            nodeTarget,
-                                            "key",
-                                            entry.getValue().getLabel(),
-                                            entry.getValue().getProperties()),
-                                    entry.getKey(),
-                                    sanitize(entry.getValue().getLabel()),
-                                    entry.getValue().getProperties().stream()
-                                            .map(Neo4jAdmin::sanitize)
-                                            .map(prop -> propertyOf(entry.getKey(), prop))
-                                            .collect(Collectors.joining(","))))
-                    .toList());
-            statements.addAll(nodeTarget.getSchema().getUniqueConstraints().stream()
-                    .map(constraint -> Map.entry("n", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR (%s:%s) REQUIRE (%s) IS UNIQUE"
-                            .formatted(
-                                    generateName(
-                                            nodeTarget,
-                                            "unique",
-                                            entry.getValue().getLabel(),
-                                            entry.getValue().getProperties()),
-                                    entry.getKey(),
-                                    sanitize(entry.getValue().getLabel()),
-                                    entry.getValue().getProperties().stream()
-                                            .map(Neo4jAdmin::sanitize)
-                                            .map(prop -> propertyOf(entry.getKey(), prop))
-                                            .collect(Collectors.joining(","))))
-                    .toList());
-            statements.addAll(nodeTarget.getSchema().getTypeConstraints().stream()
-                    .map(constraint -> Map.entry("n", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR (%s:%s) REQUIRE %s IS :: %s"
-                            .formatted(
-                                    generateName(
-                                            nodeTarget,
-                                            "type",
-                                            entry.getValue().getLabel(),
-                                            List.of(entry.getValue().getProperty())),
-                                    entry.getKey(),
-                                    sanitize(entry.getValue().getLabel()),
-                                    propertyOf(entry.getKey(), entry.getValue().getProperty()),
-                                    propertyType(findPropertyType(
-                                            nodeTarget.getProperties(),
-                                            entry.getValue().getProperty()))))
-                    .toList());
-            return statements.stream();
-        }
-
-        private static Stream<String> generateRelationshipSchemaStatements(RelationshipTarget relationshipTarget) {
-            var schema = relationshipTarget.getSchema();
-            if (schema.isEmpty()) {
-                return Stream.empty();
-            }
-            var statements = new ArrayList<String>();
-            statements.addAll(schema.getKeyConstraints().stream()
-                    .map(constraint -> Map.entry("r", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR ()-[%s:%s]-() REQUIRE (%s) IS RELATIONSHIP KEY"
-                            .formatted(
-                                    generateName(
-                                            relationshipTarget,
-                                            "key",
-                                            relationshipTarget.getType(),
-                                            entry.getValue().getProperties()),
-                                    entry.getKey(),
-                                    sanitize(relationshipTarget.getType()),
-                                    entry.getValue().getProperties().stream()
-                                            .map(Neo4jAdmin::sanitize)
-                                            .map(prop -> propertyOf(entry.getKey(), prop))
-                                            .collect(Collectors.joining(","))))
-                    .toList());
-            statements.addAll(schema.getUniqueConstraints().stream()
-                    .map(constraint -> Map.entry("r", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR ()-[%s:%s]-() REQUIRE (%s) IS UNIQUE"
-                            .formatted(
-                                    generateName(
-                                            relationshipTarget,
-                                            "unique",
-                                            relationshipTarget.getType(),
-                                            entry.getValue().getProperties()),
-                                    entry.getKey(),
-                                    sanitize(relationshipTarget.getType()),
-                                    entry.getValue().getProperties().stream()
-                                            .map(Neo4jAdmin::sanitize)
-                                            .map(prop -> propertyOf(entry.getKey(), prop))
-                                            .collect(Collectors.joining(","))))
-                    .toList());
-            statements.addAll(schema.getTypeConstraints().stream()
-                    .map(constraint -> Map.entry("r", constraint))
-                    .map(entry -> "CREATE CONSTRAINT %s FOR ()-[%s:%s]-() REQUIRE %s IS :: %s"
-                            .formatted(
-                                    generateName(
-                                            relationshipTarget,
-                                            "type",
-                                            relationshipTarget.getType(),
-                                            List.of(entry.getValue().getProperty())),
-                                    entry.getKey(),
-                                    sanitize(relationshipTarget.getType()),
-                                    propertyOf(entry.getKey(), entry.getValue().getProperty()),
-                                    propertyType(findPropertyType(
-                                            relationshipTarget.getProperties(),
-                                            entry.getValue().getProperty()))))
-                    .toList());
-            return statements.stream();
-        }
-
-        private static PropertyType findPropertyType(List<PropertyMapping> mappings, String property) {
-            var result = mappings.stream()
-                    .filter(mapping -> mapping.getTargetProperty().equals(property))
-                    .map(PropertyMapping::getTargetPropertyType)
-                    .toList();
-            assertThat(result).hasSize(1);
-            return result.getFirst();
-        }
-
-        private static String generateName(EntityTarget target, String type, String label, List<String> properties) {
-            return sanitize("%s_%s_%s_%s".formatted(target.getName(), type, label, String.join("-", properties)));
-        }
-
-        private static String propertyOf(String container, String property) {
-            return "%s.%s".formatted(container, property);
-        }
-
-        private static String sanitize(String element) {
-            var result = SchemaNames.sanitize(element);
-            assertThat(result).isPresent();
-            return result.get();
-        }
-
-        private static String propertyType(PropertyType propertyType) {
-            return switch (propertyType.getName()) {
-                case BOOLEAN -> "BOOLEAN";
-                case BOOLEAN_ARRAY -> "LIST<BOOLEAN NOT NULL>";
-                case DATE -> "DATE";
-                case DATE_ARRAY -> "LIST<DATE NOT NULL>";
-                case DURATION -> "DURATION";
-                case DURATION_ARRAY -> "LIST<DURATION NOT NULL>";
-                case FLOAT -> "FLOAT";
-                case FLOAT_ARRAY -> "LIST<FLOAT NOT NULL>";
-                case INTEGER -> "INTEGER";
-                case INTEGER_ARRAY -> "LIST<INTEGER NOT NULL>";
-                case LOCAL_DATETIME -> "LOCAL DATETIME";
-                case LOCAL_DATETIME_ARRAY -> "LIST<LOCAL DATETIME NOT NULL>";
-                case LOCAL_TIME -> "LOCAL TIME";
-                case LOCAL_TIME_ARRAY -> "LIST<LOCAL TIME NOT NULL>";
-                case POINT -> "POINT";
-                case POINT_ARRAY -> "LIST<POINT NOT NULL>";
-                case STRING -> "STRING";
-                case STRING_ARRAY -> "LIST<STRING NOT NULL>";
-                case ZONED_DATETIME -> "ZONED DATETIME";
-                case ZONED_DATETIME_ARRAY -> "LIST<ZONED DATETIME NOT NULL>";
-                case ZONED_TIME -> "ZONED TIME";
-                case ZONED_TIME_ARRAY -> "LIST<ZONED TIME NOT NULL>";
-                case INTEGER_VECTOR -> String.format("VECTOR<INTEGER>(%d)", propertyType.getDimension());
-                case FLOAT_VECTOR -> String.format("VECTOR<FLOAT>(%d)", propertyType.getDimension());
-                case INTEGER32_VECTOR -> String.format("VECTOR<INTEGER32>(%d)", propertyType.getDimension());
-                case FLOAT32_VECTOR -> String.format("VECTOR<FLOAT32>(%d)", propertyType.getDimension());
-                case INTEGER8_VECTOR -> String.format("VECTOR<INTEGER8>(%d)", propertyType.getDimension());
-                case INTEGER16_VECTOR -> String.format("VECTOR<INTEGER16>(%d)", propertyType.getDimension());
-                default ->
-                    throw new IllegalArgumentException(String.format("Unsupported property type: %s", propertyType));
-            };
         }
     }
 

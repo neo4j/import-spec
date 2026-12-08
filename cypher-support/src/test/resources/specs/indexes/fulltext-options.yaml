@@ -1,0 +1,123 @@
+version: '1'
+sources:
+  - name: object-source
+    type: jdbc
+    sql: SELECT * FROM example.objects
+targets:
+  nodes:
+    - name: flying-nodes
+      source: object-source
+      labels:
+        - Flying Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_summary
+          target_property: summary
+          target_property_type: STRING
+        - source_field: object_text
+          target_property: text
+          target_property_type: STRING
+      schema:
+        fulltext_indexes:
+          - name: node-1-1-opts
+            labels:
+              - Flying Object
+            properties:
+              - summary
+            options:
+              indexConfig:
+                "fulltext.analyzer": "english"
+                "fulltext.eventually_consistent": yes
+          - name: node-1-2-opts
+            labels:
+              - Flying Object
+            properties:
+              - summary
+              - text
+            options:
+              indexConfig:
+                "fulltext.analyzer": "english"
+                "fulltext.eventually_consistent": yes
+    - name: ufo-nodes
+      source: object-source
+      labels:
+        - Unknown
+        - Flying Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_summary
+          target_property: summary
+          target_property_type: STRING
+        - source_field: object_text
+          target_property: text
+          target_property_type: STRING
+      schema:
+        key_constraints:
+          - name: k
+            label: Flying Object
+            properties:
+              - id
+        fulltext_indexes:
+          - name: node-2-1-opts
+            labels:
+              - Unknown
+              - Flying Object
+            properties:
+              - summary
+            options:
+              indexConfig:
+                fulltext.analyzer: "english"
+                fulltext.eventually_consistent: yes
+          - name: node-2-2-opts
+            labels:
+              - Unknown
+              - Flying Object
+            properties:
+              - summary
+              - text
+            options:
+              indexConfig:
+                "fulltext.analyzer": "english"
+                "fulltext.eventually_consistent": yes
+  relationships:
+    - name: object-relationships
+      source: object-source
+      type: RELATES_TO
+      start_node_reference:
+        name: ufo-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      end_node_reference:
+        name: ufo-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      properties:
+        - source_field: object_summary
+          target_property: summary
+          target_property_type: STRING
+        - source_field: object_text
+          target_property: text
+          target_property_type: STRING
+      schema:
+        fulltext_indexes:
+          - name: rel-1-opts
+            properties:
+              - summary
+            options:
+              indexConfig:
+                "fulltext.analyzer": "english"
+                fulltext.eventually_consistent: yes
+          - name: rel-2-opts
+            properties:
+              - summary
+              - text
+            options:
+              indexConfig:
+                fulltext.analyzer: "english"
+                "fulltext.eventually_consistent": yes

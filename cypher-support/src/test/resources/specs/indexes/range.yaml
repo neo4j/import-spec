@@ -1,0 +1,73 @@
+version: '1'
+sources:
+  - name: object-source
+    type: jdbc
+    sql: SELECT * FROM example.objects
+targets:
+  nodes:
+    - name: object-nodes
+      source: object-source
+      labels:
+        - Object
+      properties:
+        - source_field: object_id
+          target_property: id
+          target_property_type: STRING
+        - source_field: object_name
+          target_property: name
+          target_property_type: STRING
+        - source_field: object_is_active
+          target_property: active
+          target_property_type: BOOLEAN
+        - source_field: object_number
+          target_property: number
+          target_property_type: INTEGER
+      schema:
+        key_constraints:
+          - name: k
+            label: Object
+            properties:
+              - id
+        range_indexes:
+          - name: node-1
+            label: Object
+            properties:
+              - name
+          - name: node-2
+            label: Object
+            properties:
+              - active
+              - number
+  relationships:
+    - name: object-relationships
+      source: object-source
+      type: RELATES_TO
+      start_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      end_node_reference:
+        name: object-nodes
+        key_mappings:
+          - source_field: object_id
+            node_property: id
+      properties:
+        - source_field: object_name
+          target_property: name
+          target_property_type: STRING
+        - source_field: object_is_active
+          target_property: active
+          target_property_type: BOOLEAN
+        - source_field: object_number
+          target_property: number
+          target_property_type: INTEGER
+      schema:
+        range_indexes:
+          - name: rel-1
+            properties:
+              - name
+          - name: rel-2
+            properties:
+              - active
+              - number

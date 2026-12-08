@@ -29,7 +29,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,16 +79,16 @@ import org.neo4j.cypherdsl.core.Node;
 import org.neo4j.cypherdsl.core.Statement;
 import org.neo4j.cypherdsl.core.StatementBuilder.OngoingReading;
 import org.neo4j.cypherdsl.core.SymbolicName;
-import org.neo4j.cypherdsl.core.internal.SchemaNames;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
-import org.neo4j.driver.Session;
 import org.neo4j.driver.summary.ResultSummary;
 import org.neo4j.driver.summary.SummaryCounters;
+import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.ImportSpecificationDeserializer;
 import org.neo4j.importer.v1.actions.plugin.CypherAction;
 import org.neo4j.importer.v1.actions.plugin.CypherExecutionMode;
+import org.neo4j.importer.v1.cypher.CypherStatements;
 import org.neo4j.importer.v1.pipeline.ActionStep;
 import org.neo4j.importer.v1.pipeline.EntityTargetStep;
 import org.neo4j.importer.v1.pipeline.ImportPipeline;
@@ -100,7 +99,6 @@ import org.neo4j.importer.v1.pipeline.SourceStep;
 import org.neo4j.importer.v1.pipeline.TargetStep;
 import org.neo4j.importer.v1.sources.Source;
 import org.neo4j.importer.v1.sources.SourceProvider;
-import org.neo4j.importer.v1.targets.PropertyType;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.neo4j.Neo4jContainer;
@@ -122,7 +120,9 @@ public class BeamExampleIT {
 
             try (var reader = new InputStreamReader(stream)) {
                 var outputs = new HashMap<String, PCollection<?>>();
-                var importPipeline = ImportPipeline.of(ImportSpecificationDeserializer.deserialize(reader));
+                var spec = ImportSpecificationDeserializer.deserialize(reader);
+                createSchema(spec);
+                var importPipeline = ImportPipeline.of(spec);
                 importPipeline.forEach(step -> {
                     switch (step) {
                         case SourceStep source -> handleSource(source, pipeline, outputs);
@@ -149,6 +149,14 @@ public class BeamExampleIT {
             assertRelationshipCount(driver, "Actor", "ACTED_IN", "Movie", 5462L);
             assertRelationshipCount(driver, "Movie", "IN_CATEGORY", "Category", 1000L);
             assertRelationshipCount(driver, "Customer", "HAS_RENTED", "Movie", 16044L);
+        }
+    }
+
+    private static void createSchema(ImportSpecification spec) {
+        try (var driver =
+                GraphDatabase.driver(NEO4J.getBoltUrl(), AuthTokens.basic("neo4j", NEO4J.getAdminPassword()))) {
+            CypherStatements.generateSchema(spec)
+                    .forEach(statement -> driver.executableQuery(statement).execute());
         }
     }
 
@@ -187,17 +195,12 @@ public class BeamExampleIT {
         var stepName = step.name();
         assertThat(step).isInstanceOf(EntityTargetStep.class);
         var entityTargetStep = (EntityTargetStep) step;
-        var schemaInitOutput = pipeline.apply("[target %s] Create single input".formatted(stepName), Create.of(1))
-                .setCoder(VarIntCoder.of())
-                .apply(
-                        "[target %s] Init schema".formatted(stepName),
-                        TargetSchemaIO.initSchema(NEO4J.getBoltUrl(), NEO4J.getAdminPassword(), entityTargetStep));
         var sourceRecords = (PCollection<GenericRecord>) outputs.get(step.sourceName());
         var sourceCoder = sourceRecords.getCoder();
         var output = sourceRecords
                 .apply(
                         "[target %s] Wait for implicit dependencies".formatted(stepName),
-                        Wait.on(stepsToOutputs(step.dependencies(), outputs, schemaInitOutput)))
+                        Wait.on(stepsToOutputs(step.dependencies(), outputs)))
                 .setCoder(sourceCoder)
                 .apply("[target %s] Assign keys to records".formatted(stepName), WithKeys.of((SerializableFunction<
                                 GenericRecord, Integer>)
@@ -212,12 +215,10 @@ public class BeamExampleIT {
     }
 
     private static List<PCollection<?>> stepsToOutputs(
-            Set<ImportStep> dependencies, Map<String, PCollection<?>> outputs, PCollection<?>... extras) {
-        var result = dependencies.stream()
+            Set<ImportStep> dependencies, Map<String, PCollection<?>> outputs) {
+        return dependencies.stream()
                 .map(step -> outputs.get(step.name()))
                 .collect(Collectors.toCollection((Supplier<ArrayList<PCollection<?>>>) ArrayList::new));
-        Collections.addAll(result, extras);
-        return result;
     }
 
     private static void assertSchema(Driver driver) {
@@ -344,214 +345,6 @@ public class BeamExampleIT {
         @Override
         public String getName() {
             return name;
-        }
-    }
-
-    private static class TargetSchemaIO extends PTransform<PCollection<Integer>, PCollection<WriteCounters>> {
-
-        private final String url;
-
-        private final String password;
-
-        private final EntityTargetStep target;
-
-        private TargetSchemaIO(String url, String password, EntityTargetStep target) {
-            this.url = url;
-            this.password = password;
-            this.target = target;
-        }
-
-        public static PTransform<PCollection<Integer>, PCollection<WriteCounters>> initSchema(
-                String url, String password, EntityTargetStep target) {
-            return new TargetSchemaIO(url, password, target);
-        }
-
-        @Override
-        public PCollection<WriteCounters> expand(PCollection<Integer> input) {
-            return input.apply(ParDo.of(TargetSchemaWriteFn.of(url, password, target)));
-        }
-
-        private static class TargetSchemaWriteFn extends DoFn<Integer, WriteCounters> {
-
-            private final String url;
-
-            private final String password;
-
-            private final EntityTargetStep target;
-
-            private transient Driver driver;
-
-            public TargetSchemaWriteFn(String url, String password, EntityTargetStep target) {
-                this.url = url;
-                this.password = password;
-                this.target = target;
-            }
-
-            public static DoFn<Integer, WriteCounters> of(String url, String password, EntityTargetStep target) {
-                return new TargetSchemaWriteFn(url, password, target);
-            }
-
-            @Setup
-            public void setUp() {
-                driver = GraphDatabase.driver(url, AuthTokens.basic("neo4j", password));
-                driver.verifyConnectivity();
-            }
-
-            @Teardown
-            public void tearDown() {
-                if (driver != null) {
-                    driver.close();
-                }
-            }
-
-            @ProcessElement
-            @SuppressWarnings("unused")
-            public void processElement(ProcessContext context) {
-                var schemaStatements = switch (target) {
-                    case NodeTargetStep nodeTarget -> generateNodeSchemaStatements(nodeTarget);
-                    case RelationshipTargetStep relationshipTarget ->
-                        generateRelationshipSchemaStatements(relationshipTarget);
-                    default -> throw new IllegalStateException("Unexpected value: " + target);
-                };
-
-                if (schemaStatements.isEmpty()) {
-                    return;
-                }
-                try (Session session = driver.session()) {
-                    List<ResultSummary> summaries = session.executeWrite(tx -> schemaStatements.stream()
-                            .map(statement -> tx.run(statement).consume())
-                            .toList());
-                    context.output(WriteCounters.ofCombined(summaries));
-                }
-            }
-
-            private List<String> generateNodeSchemaStatements(NodeTargetStep step) {
-                var schema = step.schema();
-                if (schema == null) {
-                    return Collections.emptyList();
-                }
-                var statements = new ArrayList<String>();
-                statements.addAll(schema.getKeyConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE (%s) IS NODE KEY"
-                                .formatted(
-                                        generateName(step, "key", constraint.getLabel(), constraint.getProperties()),
-                                        sanitize(constraint.getLabel()),
-                                        constraint.getProperties().stream()
-                                                .map(TargetSchemaWriteFn::sanitize)
-                                                .map(prop -> propertyOf("n", prop))
-                                                .collect(Collectors.joining(","))))
-                        .toList());
-                statements.addAll(schema.getUniqueConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE (%s) IS UNIQUE"
-                                .formatted(
-                                        generateName(step, "unique", constraint.getLabel(), constraint.getProperties()),
-                                        sanitize(constraint.getLabel()),
-                                        constraint.getProperties().stream()
-                                                .map(TargetSchemaWriteFn::sanitize)
-                                                .map(prop -> propertyOf("n", prop))
-                                                .collect(Collectors.joining(","))))
-                        .toList());
-                Map<String, PropertyType> propertyTypes = step.propertyTypes();
-                statements.addAll(schema.getTypeConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR (n:%s) REQUIRE n.%s IS :: %s"
-                                .formatted(
-                                        generateName(
-                                                step, "type", constraint.getLabel(), List.of(constraint.getProperty())),
-                                        sanitize(constraint.getLabel()),
-                                        sanitize(constraint.getProperty()),
-                                        propertyType(propertyTypes.get(constraint.getProperty()))))
-                        .toList());
-                return statements;
-            }
-
-            private List<String> generateRelationshipSchemaStatements(RelationshipTargetStep step) {
-                var schema = step.schema();
-                if (schema == null) {
-                    return Collections.emptyList();
-                }
-                var statements = new ArrayList<String>();
-                statements.addAll(schema.getKeyConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE (%s) IS RELATIONSHIP KEY"
-                                .formatted(
-                                        generateName(step, "key", step.type(), constraint.getProperties()),
-                                        sanitize(step.type()),
-                                        constraint.getProperties().stream()
-                                                .map(TargetSchemaWriteFn::sanitize)
-                                                .map(prop -> propertyOf("r", prop))
-                                                .collect(Collectors.joining(","))))
-                        .toList());
-                statements.addAll(schema.getUniqueConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE (%s) IS UNIQUE"
-                                .formatted(
-                                        generateName(step, "unique", step.type(), constraint.getProperties()),
-                                        sanitize(step.type()),
-                                        constraint.getProperties().stream()
-                                                .map(TargetSchemaWriteFn::sanitize)
-                                                .map(prop -> propertyOf("r", prop))
-                                                .collect(Collectors.joining(","))))
-                        .toList());
-                Map<String, PropertyType> propertyTypes = step.propertyTypes();
-                statements.addAll(schema.getTypeConstraints().stream()
-                        .map(constraint -> "CREATE CONSTRAINT %s FOR ()-[r:%s]-() REQUIRE r.%s IS :: %s"
-                                .formatted(
-                                        generateName(step, "type", step.type(), List.of(constraint.getProperty())),
-                                        sanitize(step.type()),
-                                        sanitize(constraint.getProperty()),
-                                        propertyType(propertyTypes.get(constraint.getProperty()))))
-                        .toList());
-                return statements;
-            }
-
-            private static String generateName(
-                    EntityTargetStep target, String type, String label, List<String> properties) {
-                return sanitize("%s_%s_%s_%s".formatted(target.name(), type, label, String.join("-", properties)));
-            }
-
-            private static String propertyOf(String container, String property) {
-                return "%s.%s".formatted(container, property);
-            }
-
-            private static String sanitize(String element) {
-                var result = SchemaNames.sanitize(element);
-                assertThat(result).isPresent();
-                return result.get();
-            }
-
-            private static String propertyType(PropertyType propertyType) {
-                return switch (propertyType.getName()) {
-                    case BOOLEAN -> "BOOLEAN";
-                    case BOOLEAN_ARRAY -> "LIST<BOOLEAN NOT NULL>";
-                    case DATE -> "DATE";
-                    case DATE_ARRAY -> "LIST<DATE NOT NULL>";
-                    case DURATION -> "DURATION";
-                    case DURATION_ARRAY -> "LIST<DURATION NOT NULL>";
-                    case FLOAT -> "FLOAT";
-                    case FLOAT_ARRAY -> "LIST<FLOAT NOT NULL>";
-                    case INTEGER -> "INTEGER";
-                    case INTEGER_ARRAY -> "LIST<INTEGER NOT NULL>";
-                    case LOCAL_DATETIME -> "LOCAL DATETIME";
-                    case LOCAL_DATETIME_ARRAY -> "LIST<LOCAL DATETIME NOT NULL>";
-                    case LOCAL_TIME -> "LOCAL TIME";
-                    case LOCAL_TIME_ARRAY -> "LIST<LOCAL TIME NOT NULL>";
-                    case POINT -> "POINT";
-                    case POINT_ARRAY -> "LIST<POINT NOT NULL>";
-                    case STRING -> "STRING";
-                    case STRING_ARRAY -> "LIST<STRING NOT NULL>";
-                    case ZONED_DATETIME -> "ZONED DATETIME";
-                    case ZONED_DATETIME_ARRAY -> "LIST<ZONED DATETIME NOT NULL>";
-                    case ZONED_TIME -> "ZONED TIME";
-                    case ZONED_TIME_ARRAY -> "LIST<ZONED TIME NOT NULL>";
-                    case INTEGER_VECTOR -> String.format("VECTOR<INTEGER>(%d)", propertyType.getDimension());
-                    case FLOAT_VECTOR -> String.format("VECTOR<FLOAT>(%d)", propertyType.getDimension());
-                    case INTEGER32_VECTOR -> String.format("VECTOR<INTEGER32>(%d)", propertyType.getDimension());
-                    case FLOAT32_VECTOR -> String.format("VECTOR<FLOAT32>(%d)", propertyType.getDimension());
-                    case INTEGER8_VECTOR -> String.format("VECTOR<INTEGER8>(%d)", propertyType.getDimension());
-                    case INTEGER16_VECTOR -> String.format("VECTOR<INTEGER16>(%d)", propertyType.getDimension());
-                    default ->
-                        throw new IllegalArgumentException(
-                                String.format("Unsupported property type: %s", propertyType));
-                };
-            }
         }
     }
 
