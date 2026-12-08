@@ -155,7 +155,8 @@ public class BeamExampleIT {
     private static void createSchema(ImportSpecification spec) {
         try (var driver =
                 GraphDatabase.driver(NEO4J.getBoltUrl(), AuthTokens.basic("neo4j", NEO4J.getAdminPassword()))) {
-            CypherStatements.generateSchema(spec).forEach(statement -> driver.executableQuery(statement).execute());
+            CypherStatements.generateSchema(spec)
+                    .forEach(statement -> driver.executableQuery(statement).execute());
         }
     }
 
