@@ -113,6 +113,18 @@ public class CypherStatements {
     }
 
     /**
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements corresponding to what
+     * is declared by the provided {@link ImportSpecification} instance.
+     *
+     * @param spec the import specification
+     * @return list of all CREATE CONSTRAINT and CREATE INDEX statements
+     */
+    public static List<String> generateSchema(ImportSpecification spec) {
+        return Stream.concat(generateConstraints(spec).stream(), generateIndexes(spec).stream())
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
      * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
      * provided {@link ImportSpecification} instance.
      *
