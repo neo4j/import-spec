@@ -53,7 +53,7 @@ public class NodeTargetStep extends EntityTargetStep {
     }
 
     @Override
-    public NodeTarget target() {
+    protected NodeTarget target() {
         return target;
     }
 

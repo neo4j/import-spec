@@ -316,37 +316,33 @@ class CypherStatementsTest {
 
         @Test
         void should_generate_for_selected_steps() {
-            var plan = ImportPipeline.of(SPEC).executionPlan();
+            var plan = ImportPipeline.of(SPEC);
 
-            for (var group : plan.getGroups()) {
-                for (var stage : group.getStages()) {
-                    for (var step : stage.getSteps()) {
-                        if (step instanceof NodeTargetStep) {
-                            NodeTargetStep casted = (NodeTargetStep) step;
+            for (var step : plan) {
+                if (step instanceof NodeTargetStep) {
+                    NodeTargetStep casted = (NodeTargetStep) step;
 
-                            if (casted.labels().contains("Nope")) continue;
+                    if (casted.labels().contains("Nope")) continue;
 
-                            var schemaStatements = CypherStatements.generateNodeSchema(casted);
-                            var composedStatements = CypherStatements.generateNodeConstraints(casted);
-                            composedStatements.addAll(CypherStatements.generateNodeIndexes(casted));
+                    var schemaStatements = CypherStatements.generateNodeSchema(casted);
+                    var composedStatements = CypherStatements.generateNodeConstraints(casted);
+                    composedStatements.addAll(CypherStatements.generateNodeIndexes(casted));
 
-                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("Nope"));
-                            assertThat(schemaStatements).allMatch(statement -> statement.contains("Selected"));
-                            assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
-                        } else if (step instanceof RelationshipTargetStep) {
-                            RelationshipTargetStep casted = (RelationshipTargetStep) step;
+                    assertThat(schemaStatements).noneMatch(statement -> statement.contains("Nope"));
+                    assertThat(schemaStatements).allMatch(statement -> statement.contains("Selected"));
+                    assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
+                } else if (step instanceof RelationshipTargetStep) {
+                    RelationshipTargetStep casted = (RelationshipTargetStep) step;
 
-                            if (casted.type().equals("IS_NOPE")) continue;
+                    if (casted.type().equals("IS_NOPE")) continue;
 
-                            var schemaStatements = CypherStatements.generateRelationshipSchema(casted);
-                            var composedStatements = CypherStatements.generateRelationshipConstraints(casted);
-                            composedStatements.addAll(CypherStatements.generateRelationshipIndexes(casted));
+                    var schemaStatements = CypherStatements.generateRelationshipSchema(casted);
+                    var composedStatements = CypherStatements.generateRelationshipConstraints(casted);
+                    composedStatements.addAll(CypherStatements.generateRelationshipIndexes(casted));
 
-                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOPE"));
-                            assertThat(schemaStatements).allMatch(statement -> statement.contains("IS_SELECTED"));
-                            assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
-                        }
-                    }
+                    assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOPE"));
+                    assertThat(schemaStatements).allMatch(statement -> statement.contains("IS_SELECTED"));
+                    assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
                 }
             }
         }

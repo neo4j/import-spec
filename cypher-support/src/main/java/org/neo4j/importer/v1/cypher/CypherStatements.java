@@ -20,6 +20,7 @@ import static org.neo4j.importer.v1.cypher.SpecSupport.compositeConstraintsOf;
 import static org.neo4j.importer.v1.cypher.SpecSupport.labels;
 import static org.neo4j.importer.v1.cypher.SpecSupport.simpleConstraintTypesOf;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.config.Features;
 import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
+import org.neo4j.importer.v1.pipeline.EntityTargetStep;
 import org.neo4j.importer.v1.pipeline.NodeTargetStep;
 import org.neo4j.importer.v1.pipeline.RelationshipTargetStep;
 import org.neo4j.importer.v1.targets.EntityTarget;
@@ -159,7 +161,7 @@ public class CypherStatements {
      * @return list of that node's CREATE CONSTRAINT and CREATE INDEX statements
      */
     public static List<String> generateNodeSchema(NodeTargetStep node) {
-        return generateNodeSchema(node.target());
+        return generateNodeSchema(target(node, NodeTarget.class));
     }
 
     /**
@@ -182,7 +184,7 @@ public class CypherStatements {
      * @return list of that node's CREATE CONSTRAINT statements
      */
     public static List<String> generateNodeConstraints(NodeTargetStep node) {
-        return generateNodeConstraints(node.target());
+        return generateNodeConstraints(target(node, NodeTarget.class));
     }
 
     /**
@@ -236,7 +238,7 @@ public class CypherStatements {
      * @return list of that node's CREATE INDEX statements
      */
     public static List<String> generateNodeIndexes(NodeTargetStep node) {
-        return generateNodeIndexes(node.target());
+        return generateNodeIndexes(target(node, NodeTarget.class));
     }
 
     /**
@@ -290,7 +292,7 @@ public class CypherStatements {
      * @return list of that relationship's CREATE CONSTRAINT and CREATE INDEX statements
      */
     public static List<String> generateRelationshipSchema(RelationshipTargetStep relationship) {
-        return generateRelationshipSchema(relationship.target());
+        return generateRelationshipSchema(target(relationship, RelationshipTarget.class));
     }
 
     /**
@@ -315,7 +317,7 @@ public class CypherStatements {
      * @return list of that relationship's CREATE CONSTRAINT statements
      */
     public static List<String> generateRelationshipConstraints(RelationshipTargetStep relationship) {
-        return generateRelationshipConstraints(relationship.target());
+        return generateRelationshipConstraints(target(relationship, RelationshipTarget.class));
     }
 
     /**
@@ -369,7 +371,7 @@ public class CypherStatements {
      * @return list of that relationship's CREATE INDEX statements
      */
     public static List<String> generateRelationshipIndexes(RelationshipTargetStep relationship) {
-        return generateRelationshipIndexes(relationship.target());
+        return generateRelationshipIndexes(target(relationship, RelationshipTarget.class));
     }
 
     /**
@@ -418,6 +420,18 @@ public class CypherStatements {
                 .forEach(statements::add);
 
         return statements;
+    }
+
+    private static <T extends EntityTarget> T target(EntityTargetStep step, Class<T> targetType) {
+        try {
+            var method = EntityTargetStep.class.getDeclaredMethod("target");
+            method.setAccessible(true);
+            return targetType.cast(method.invoke(step));
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("Failed to invoke target()", e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to access target()", e);
+        }
     }
 
     private static List<String> generateSchemaStatementsFrom(
