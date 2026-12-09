@@ -122,6 +122,7 @@ public class CypherStatements {
      * @return list of all CREATE CONSTRAINT and CREATE INDEX statements
      */
     public static List<String> generateSchema(ImportSpecification spec) {
+        // stream().toList() is not available in Java 11 so we use this pattern instead
         return Stream.concat(generateConstraints(spec).stream(), generateIndexes(spec).stream())
                 .collect(Collectors.toUnmodifiableList());
     }
