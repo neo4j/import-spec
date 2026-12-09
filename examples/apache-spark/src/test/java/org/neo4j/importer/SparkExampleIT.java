@@ -45,7 +45,6 @@ import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
 import org.neo4j.driver.types.MapAccessor;
-import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.ImportSpecificationDeserializer;
 import org.neo4j.importer.v1.actions.plugin.CypherAction;
 import org.neo4j.importer.v1.cypher.CypherStatements;
@@ -91,6 +90,11 @@ public class SparkExampleIT {
                 .appName("SparkExample")
                 .config("spark.hadoop.google.cloud.auth.service.account.enable", "true")
                 .config("spark.hadoop.fs.gs.auth.type", "APPLICATION_DEFAULT")
+                .config("spark.hadoop.fs.gs.impl", "com.google.cloud.hadoop.fs.gcs.GoogleHadoopFileSystem")
+                .config("spark.hadoop.fs.gs.block.size", "67108864")
+                .config("spark.hadoop.fs.gs.inputstream.inplace.seek.limit", "8388608")
+                .config("spark.hadoop.fs.gs.inputstream.min.range.request.size", "2097152")
+                .config("spark.hadoop.fs.gs.outputstream.buffer.size", "8388608")
                 .config("neo4j.url", NEO4J.getBoltUrl())
                 .config("neo4j.authentication.basic.username", "neo4j")
                 .config("neo4j.authentication.basic.password", NEO4J.getAdminPassword())
@@ -110,7 +114,6 @@ public class SparkExampleIT {
 
                 try (var reader = new InputStreamReader(stream)) {
                     var spec = ImportSpecificationDeserializer.deserialize(reader);
-                    createSchema(driver, spec);
                     runSparkImport(driver, ImportPipeline.of(spec).executionPlan());
                 }
             }
@@ -124,13 +127,6 @@ public class SparkExampleIT {
             assertRelationshipCount(driver, "Actor", "ACTED_IN", "Movie", 5462L);
             assertRelationshipCount(driver, "Movie", "IN_CATEGORY", "Category", 1000L);
             assertRelationshipCount(driver, "Customer", "HAS_RENTED", "Movie", 16044L);
-        }
-    }
-
-    private static void createSchema(Driver driver, ImportSpecification spec) {
-        try (var session = driver.session()) {
-            CypherStatements.generateSchema(spec)
-                    .forEach(statement -> session.run(statement).consume());
         }
     }
 
@@ -190,14 +186,22 @@ public class SparkExampleIT {
     }
 
     private CompletableFuture<Void> runNodeImport(NodeTargetStep node, Dataset<Row> df) {
-        return CompletableFuture.runAsync(() -> df.select(sourceColumns(node))
-                .withColumnsRenamed(columnRenames(node))
-                .write()
-                .format(NEO4J_DATASOURCE)
-                .mode(saveMode(node.writeMode()))
-                .option("labels", labels(node))
-                .option("node.keys", keys(node))
-                .save());
+        return CompletableFuture.runAsync(() -> {
+            var dfw = df.select(sourceColumns(node))
+                    .withColumnsRenamed(columnRenames(node))
+                    .write()
+                    .format(NEO4J_DATASOURCE)
+                    .mode(saveMode(node.writeMode()))
+                    .option("labels", labels(node))
+                    .option("node.keys", keys(node));
+
+            var schema = CypherStatements.generateNodeSchema(node);
+            for (int i = 0; i < schema.size(); i++) {
+                dfw.option("script." + i, schema.get(i));
+            }
+
+            dfw.save();
+        });
     }
 
     private CompletableFuture<Void> runRelationshipImport(RelationshipTargetStep relationship, Dataset<Row> df) {
@@ -207,20 +211,28 @@ public class SparkExampleIT {
         var endNode = relationship.endNode();
         var endNodeKeys = keyProperties(endNode);
 
-        return CompletableFuture.runAsync(() -> df.select(sourceColumns(relationship))
-                .write()
-                .format(NEO4J_DATASOURCE)
-                .mode(saveMode(relationship.writeMode()))
-                .option("relationship", relationship.type())
-                .option("relationship.save.strategy", "keys")
-                .option("relationship.properties", properties(relationship))
-                .option("relationship.source.save.mode", nodeSaveMode)
-                .option("relationship.source.labels", labels(startNode))
-                .option("relationship.source.node.keys", startNodeKeys)
-                .option("relationship.target.save.mode", nodeSaveMode)
-                .option("relationship.target.labels", labels(endNode))
-                .option("relationship.target.node.keys", endNodeKeys)
-                .save());
+        return CompletableFuture.runAsync(() -> {
+            var dfw = df.select(sourceColumns(relationship))
+                    .write()
+                    .format(NEO4J_DATASOURCE)
+                    .mode(saveMode(relationship.writeMode()))
+                    .option("relationship", relationship.type())
+                    .option("relationship.save.strategy", "keys")
+                    .option("relationship.properties", properties(relationship))
+                    .option("relationship.source.save.mode", nodeSaveMode)
+                    .option("relationship.source.labels", labels(startNode))
+                    .option("relationship.source.node.keys", startNodeKeys)
+                    .option("relationship.target.save.mode", nodeSaveMode)
+                    .option("relationship.target.labels", labels(endNode))
+                    .option("relationship.target.node.keys", endNodeKeys);
+
+            var schema = CypherStatements.generateRelationshipSchema(relationship);
+            for (int i = 0; i < schema.size(); i++) {
+                dfw.option("script." + i, schema.get(i));
+            }
+
+            dfw.save();
+        });
     }
 
     private static CompletableFuture<Void> runAction(Driver driver, ActionStep action) {
@@ -312,8 +324,7 @@ public class SparkExampleIT {
         try (var session = driver.session()) {
             var query = cypherAction.getQuery();
             switch (cypherAction.getExecutionMode()) {
-                case TRANSACTION ->
-                    session.writeTransaction((tx) -> tx.run(query).consume());
+                case TRANSACTION -> session.executeWrite(tx -> tx.run(query).consume());
                 case AUTOCOMMIT -> session.run(query).consume();
             }
         }

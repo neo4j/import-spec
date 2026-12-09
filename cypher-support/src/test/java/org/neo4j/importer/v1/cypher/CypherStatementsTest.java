@@ -18,6 +18,7 @@ package org.neo4j.importer.v1.cypher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Fail.fail;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -27,7 +28,11 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.ImportSpecificationDeserializer;
+import org.neo4j.importer.v1.pipeline.ImportPipeline;
+import org.neo4j.importer.v1.pipeline.NodeTargetStep;
+import org.neo4j.importer.v1.pipeline.RelationshipTargetStep;
 
 class CypherStatementsTest {
 
@@ -272,6 +277,73 @@ class CypherStatementsTest {
                 this.name = name;
                 this.inputFile = inputFile;
                 this.expected = expected;
+            }
+        }
+    }
+
+    @Nested
+    class SingleEntitySchemaTest {
+        private static final String TEST_FILE = "/specs/schema/full.yaml";
+        private final ImportSpecification SPEC = read(TEST_FILE, ImportSpecificationDeserializer::deserialize);
+
+        SingleEntitySchemaTest() throws Exception {}
+
+        @Test
+        void should_generate_for_selected_node_only() {
+            var selected = SPEC.getTargets().getNodes().stream()
+                    .filter(node -> node.getLabels().contains("Selected"))
+                    .findFirst()
+                    .orElseGet(() -> fail("No selected node found"));
+
+            var result = CypherStatements.generateNodeSchema(selected);
+
+            assertThat(result).noneMatch(statement -> statement.contains("Nope"));
+            assertThat(result).allMatch(statement -> statement.contains("Selected"));
+        }
+
+        @Test
+        void should_generate_for_selected_relationship_only() {
+            var selected = SPEC.getTargets().getRelationships().stream()
+                    .filter(rel -> rel.getType().contains("IS_SELECTED"))
+                    .findFirst()
+                    .orElseGet(() -> fail("No selected relationship found"));
+
+            var result = CypherStatements.generateRelationshipSchema(selected);
+
+            assertThat(result).noneMatch(statement -> statement.contains("IS_NOPE"));
+            assertThat(result).allMatch(statement -> statement.contains("IS_SELECTED"));
+        }
+
+        @Test
+        void should_generate_for_selected_steps() {
+            var plan = ImportPipeline.of(SPEC);
+
+            for (var step : plan) {
+                if (step instanceof NodeTargetStep) {
+                    NodeTargetStep casted = (NodeTargetStep) step;
+
+                    if (casted.labels().contains("Nope")) continue;
+
+                    var schemaStatements = CypherStatements.generateNodeSchema(casted);
+                    var composedStatements = CypherStatements.generateNodeConstraints(casted);
+                    composedStatements.addAll(CypherStatements.generateNodeIndexes(casted));
+
+                    assertThat(schemaStatements).noneMatch(statement -> statement.contains("Nope"));
+                    assertThat(schemaStatements).allMatch(statement -> statement.contains("Selected"));
+                    assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
+                } else if (step instanceof RelationshipTargetStep) {
+                    RelationshipTargetStep casted = (RelationshipTargetStep) step;
+
+                    if (casted.type().equals("IS_NOPE")) continue;
+
+                    var schemaStatements = CypherStatements.generateRelationshipSchema(casted);
+                    var composedStatements = CypherStatements.generateRelationshipConstraints(casted);
+                    composedStatements.addAll(CypherStatements.generateRelationshipIndexes(casted));
+
+                    assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOPE"));
+                    assertThat(schemaStatements).allMatch(statement -> statement.contains("IS_SELECTED"));
+                    assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
+                }
             }
         }
     }

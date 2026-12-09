@@ -41,9 +41,9 @@
             <version>4.3.0</version>
         </dependency>
         <dependency>
-            <groupId>org.neo4j</groupId>
-            <artifactId>neo4j-connector-apache-spark_${scala.version}</artifactId>
-            <version>5.5.0_for_spark_3</version>
+            <groupId>org.neo4j.connectors</groupId>
+            <artifactId>spark</artifactId>
+            <version>6.2.0-s_2.13</version>
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
