@@ -342,7 +342,7 @@ class CypherStatementsTest {
                             var composedStatements = CypherStatements.generateRelationshipConstraints(casted);
                             composedStatements.addAll(CypherStatements.generateRelationshipIndexes(casted));
 
-                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOE"));
+                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOPE"));
                             assertThat(schemaStatements).allMatch(statement -> statement.contains("IS_SELECTED"));
                             assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
                         }
