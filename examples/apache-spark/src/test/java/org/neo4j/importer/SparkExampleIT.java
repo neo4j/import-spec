@@ -110,7 +110,6 @@ public class SparkExampleIT {
 
                 try (var reader = new InputStreamReader(stream)) {
                     var spec = ImportSpecificationDeserializer.deserialize(reader);
-                    createSchema(driver, spec);
                     runSparkImport(driver, ImportPipeline.of(spec).executionPlan());
                 }
             }
@@ -124,13 +123,6 @@ public class SparkExampleIT {
             assertRelationshipCount(driver, "Actor", "ACTED_IN", "Movie", 5462L);
             assertRelationshipCount(driver, "Movie", "IN_CATEGORY", "Category", 1000L);
             assertRelationshipCount(driver, "Customer", "HAS_RENTED", "Movie", 16044L);
-        }
-    }
-
-    private static void createSchema(Driver driver, ImportSpecification spec) {
-        try (var session = driver.session()) {
-            CypherStatements.generateSchema(spec)
-                    .forEach(statement -> session.run(statement).consume());
         }
     }
 
@@ -190,14 +182,22 @@ public class SparkExampleIT {
     }
 
     private CompletableFuture<Void> runNodeImport(NodeTargetStep node, Dataset<Row> df) {
-        return CompletableFuture.runAsync(() -> df.select(sourceColumns(node))
+        return CompletableFuture.runAsync(() -> {
+            var dfw = df.select(sourceColumns(node))
                 .withColumnsRenamed(columnRenames(node))
                 .write()
                 .format(NEO4J_DATASOURCE)
                 .mode(saveMode(node.writeMode()))
                 .option("labels", labels(node))
-                .option("node.keys", keys(node))
-                .save());
+                .option("node.keys", keys(node));
+
+            var schema = CypherStatements.generateNodeSchema(node);
+            for (int i = 0; i < schema.size(); i++) {
+                dfw.option("script." + i, schema.get(i));
+            }
+
+            dfw.save();
+        });
     }
 
     private CompletableFuture<Void> runRelationshipImport(RelationshipTargetStep relationship, Dataset<Row> df) {
@@ -207,7 +207,8 @@ public class SparkExampleIT {
         var endNode = relationship.endNode();
         var endNodeKeys = keyProperties(endNode);
 
-        return CompletableFuture.runAsync(() -> df.select(sourceColumns(relationship))
+        return CompletableFuture.runAsync(() -> {
+            var dfw = df.select(sourceColumns(relationship))
                 .write()
                 .format(NEO4J_DATASOURCE)
                 .mode(saveMode(relationship.writeMode()))
@@ -219,8 +220,15 @@ public class SparkExampleIT {
                 .option("relationship.source.node.keys", startNodeKeys)
                 .option("relationship.target.save.mode", nodeSaveMode)
                 .option("relationship.target.labels", labels(endNode))
-                .option("relationship.target.node.keys", endNodeKeys)
-                .save());
+                .option("relationship.target.node.keys", endNodeKeys);
+
+            var schema = CypherStatements.generateRelationshipSchema(relationship);
+            for (int i = 0; i < schema.size(); i++) {
+                dfw.option("script." + i, schema.get(i));
+            }
+
+            dfw.save();
+        });
     }
 
     private static CompletableFuture<Void> runAction(Driver driver, ActionStep action) {
