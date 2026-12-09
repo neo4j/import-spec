@@ -30,6 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.ImportSpecificationDeserializer;
+import org.neo4j.importer.v1.pipeline.ImportPipeline;
+import org.neo4j.importer.v1.pipeline.NodeTargetStep;
+import org.neo4j.importer.v1.pipeline.RelationshipTargetStep;
 
 class CypherStatementsTest {
 
@@ -309,6 +312,43 @@ class CypherStatementsTest {
 
             assertThat(result).noneMatch(statement -> statement.contains("IS_NOPE"));
             assertThat(result).allMatch(statement -> statement.contains("IS_SELECTED"));
+        }
+
+        @Test
+        void should_generate_for_selected_steps() {
+            var plan = ImportPipeline.of(SPEC).executionPlan();
+
+            for (var group : plan.getGroups()) {
+                for (var stage : group.getStages()) {
+                    for (var step : stage.getSteps()) {
+                        if (step instanceof NodeTargetStep) {
+                            NodeTargetStep casted = (NodeTargetStep) step;
+
+                            if (casted.labels().contains("Nope")) continue;
+
+                            var schemaStatements = CypherStatements.generateNodeSchema(casted);
+                            var composedStatements = CypherStatements.generateNodeConstraints(casted);
+                            composedStatements.addAll(CypherStatements.generateNodeIndexes(casted));
+
+                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("Nope"));
+                            assertThat(schemaStatements).allMatch(statement -> statement.contains("Selected"));
+                            assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
+                        } else if (step instanceof RelationshipTargetStep) {
+                            RelationshipTargetStep casted = (RelationshipTargetStep) step;
+
+                            if (casted.type().equals("IS_NOPE")) continue;
+
+                            var schemaStatements = CypherStatements.generateRelationshipSchema(casted);
+                            var composedStatements = CypherStatements.generateRelationshipConstraints(casted);
+                            composedStatements.addAll(CypherStatements.generateRelationshipIndexes(casted));
+
+                            assertThat(schemaStatements).noneMatch(statement -> statement.contains("IS_NOE"));
+                            assertThat(schemaStatements).allMatch(statement -> statement.contains("IS_SELECTED"));
+                            assertThat(schemaStatements).containsExactlyInAnyOrderElementsOf(composedStatements);
+                        }
+                    }
+                }
+            }
         }
     }
 

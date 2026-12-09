@@ -60,7 +60,7 @@ public abstract class EntityTargetStep extends TargetStep {
                 .collect(Collectors.toUnmodifiableList());
     }
 
-    protected abstract EntityTarget target();
+    public abstract EntityTarget target();
 
     protected static Map<String, PropertyMapping> indexByPropertyName(List<PropertyMapping> mappings) {
         return mappings.stream().collect(Collectors.toMap(PropertyMapping::getTargetProperty, Function.identity()));

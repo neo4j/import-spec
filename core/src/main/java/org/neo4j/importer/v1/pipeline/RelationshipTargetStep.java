@@ -74,7 +74,7 @@ public class RelationshipTargetStep extends EntityTargetStep {
     }
 
     @Override
-    protected RelationshipTarget target() {
+    public RelationshipTarget target() {
         return target;
     }
 

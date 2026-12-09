@@ -34,6 +34,8 @@ import org.neo4j.importer.v1.ImportSpecification;
 import org.neo4j.importer.v1.config.Features;
 import org.neo4j.importer.v1.cypher.SpecSupport.CompositeConstraintDefinition;
 import org.neo4j.importer.v1.cypher.SpecSupport.SimpleConstraintType;
+import org.neo4j.importer.v1.pipeline.NodeTargetStep;
+import org.neo4j.importer.v1.pipeline.RelationshipTargetStep;
 import org.neo4j.importer.v1.targets.EntityTarget;
 import org.neo4j.importer.v1.targets.NodeConstraint;
 import org.neo4j.importer.v1.targets.NodeFullTextIndex;
@@ -150,6 +152,17 @@ public class CypherStatements {
 
     /**
      * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
+     * corresponding to what is declared by the provided {@link NodeTargetStep}.
+     *
+     * @param node the node target step to extract schema from
+     * @return list of that node's CREATE CONSTRAINT and CREATE INDEX statements
+     */
+    public static List<String> generateNodeSchema(NodeTargetStep node) {
+        return generateNodeSchema(node.target());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
      * corresponding to what is declared by the provided {@link NodeTarget}.
      *
      * @param node the node target to extract schema from
@@ -158,6 +171,17 @@ public class CypherStatements {
     public static List<String> generateNodeSchema(NodeTarget node) {
         return Stream.concat(generateNodeConstraints(node).stream(), generateNodeIndexes(node).stream())
                 .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
+     * provided {@link NodeTargetStep}.
+     *
+     * @param node the node target step to extract schema from
+     * @return list of that node's CREATE CONSTRAINT statements
+     */
+    public static List<String> generateNodeConstraints(NodeTargetStep node) {
+        return generateNodeConstraints(node.target());
     }
 
     /**
@@ -205,6 +229,17 @@ public class CypherStatements {
 
     /**
      * Generates all the CREATE INDEX statements corresponding to what is declared by the
+     * provided {@link NodeTargetStep}.
+     *
+     * @param node the node target step to extract schema from
+     * @return list of that node's CREATE INDEX statements
+     */
+    public static List<String> generateNodeIndexes(NodeTargetStep node) {
+        return generateNodeIndexes(node.target());
+    }
+
+    /**
+     * Generates all the CREATE INDEX statements corresponding to what is declared by the
      * provided {@link NodeTarget}.
      *
      * @param node the node target to extract schema from
@@ -248,6 +283,17 @@ public class CypherStatements {
 
     /**
      * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
+     * corresponding to what is declared by the provided {@link RelationshipTargetStep}.
+     *
+     * @param relationship the relationship target step to extract schema from
+     * @return list of that relationship's CREATE CONSTRAINT and CREATE INDEX statements
+     */
+    public static List<String> generateRelationshipSchema(RelationshipTargetStep relationship) {
+        return generateRelationshipSchema(relationship.target());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements as well as all the CREATE INDEX statements
      * corresponding to what is declared by the provided {@link RelationshipTarget}.
      *
      * @param relationship the relationship target to extract schema from
@@ -258,6 +304,17 @@ public class CypherStatements {
                         generateRelationshipConstraints(relationship).stream(),
                         generateRelationshipIndexes(relationship).stream())
                 .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Generates all the CREATE CONSTRAINT statements corresponding to what is declared by the
+     * provided {@link RelationshipTargetStep}.
+     *
+     * @param relationship the relationship target step to extract schema from
+     * @return list of that relationship's CREATE CONSTRAINT statements
+     */
+    public static List<String> generateRelationshipConstraints(RelationshipTargetStep relationship) {
+        return generateRelationshipConstraints(relationship.target());
     }
 
     /**
@@ -301,6 +358,17 @@ public class CypherStatements {
                         + optionsExpression(constraint.getOptions()))
                 .forEach(statements::add);
         return statements;
+    }
+
+    /**
+     * Generates all the CREATE INDEX statements corresponding to what is declared by the
+     * provided {@link RelationshipTargetStep}.
+     *
+     * @param relationship the relationship target step to extract schema from
+     * @return list of that relationship's CREATE INDEX statements
+     */
+    public static List<String> generateRelationshipIndexes(RelationshipTargetStep relationship) {
+        return generateRelationshipIndexes(relationship.target());
     }
 
     /**
