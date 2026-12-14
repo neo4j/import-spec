@@ -24,7 +24,7 @@ class Build(
         parallel {
           dependentBuildType(SemgrepCheck("${name}-semgrep-check", "semgrep check"))
 
-          listOf(JavaVersion.V_17, JavaVersion.V_21).forEach { java ->
+          listOf(JavaVersion.V_17, JavaVersion.V_21, JavaVersion.V_25).forEach { java ->
             dependentBuildType(
                 Maven(
                     "${name}-build-${java.version}",
