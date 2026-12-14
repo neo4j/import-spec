@@ -37,6 +37,19 @@ public class Configuration implements Serializable {
     }
 
     /**
+     * Tells whether the setting matched by its primary or alternate names exists with the expected provided type.
+     * @param type expected value type of the setting
+     * @param name primary setting name
+     * @param alternativeNames alternative setting names, if any
+     * @return true if the setting exists by one of the provided names and the expected type, or false
+     * @param <T> expected type of the setting value
+     */
+    public <T> boolean has(Class<T> type, String name, String... alternativeNames) {
+        return Stream.concat(Stream.of(name), Arrays.stream(alternativeNames))
+                .anyMatch(key -> get(type, key).isPresent());
+    }
+
+    /**
      * Returns the setting matched by its primary name (or its alternate names), if it conforms to the provided type
      * @param type expected value type of the setting
      * @param name primary setting name
@@ -50,7 +63,6 @@ public class Configuration implements Serializable {
         }
         return Stream.concat(Stream.of(name), Arrays.stream(alternativeNames))
                 .map(key -> get(type, key))
-                .dropWhile(Optional::isEmpty)
                 .flatMap(Optional::stream)
                 .findFirst();
     }
@@ -74,15 +86,7 @@ public class Configuration implements Serializable {
     }
 
     private <T> Optional<T> get(Class<T> type, String name) {
-        return settings.containsKey(name) ? Optional.ofNullable(safeCast(type, name)) : Optional.empty();
-    }
-
-    private <T> T safeCast(Class<T> type, String name) {
         var rawValue = settings.get(name);
-        try {
-            return type.cast(rawValue);
-        } catch (ClassCastException e) {
-            return null;
-        }
+        return type.isInstance(rawValue) ? Optional.of(type.cast(rawValue)) : Optional.empty();
     }
 }
