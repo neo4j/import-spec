@@ -50,7 +50,7 @@
         <maven.compiler.release>11</maven.compiler.release>
         <maven.compiler.testRelease>11</maven.compiler.testRelease>
         <neo4j.cypherdsl.version>2025.4.1</neo4j.cypherdsl.version>
-        <neo4j.driver.6.version>6.4.0</neo4j.driver.6.version>
+        <neo4j.driver.6.version>6.5.0</neo4j.driver.6.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <dependencyManagement>
