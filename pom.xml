@@ -43,6 +43,7 @@
     <properties>
         <beam.version>2.78.0</beam.version>
         <build-resources.version>2026.07.1</build-resources.version>
+        <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <jreleaser-maven-plugin.version>1.18.0</jreleaser-maven-plugin.version>
         <license.id>neo4j_apache_v2</license.id>
         <licensing-maven-plugin.version>1.7.12</licensing-maven-plugin.version>
@@ -288,6 +289,29 @@
                             <listReport>${project.artifactId}-${project.version}-LICENSES.txt</listReport>
                             <checkExistingLicensesFile>${project.build.directory}/../LICENSES.txt</checkExistingLicensesFile>
                         </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>${cyclonedx-maven-plugin.version}</version>
+                <inherited>false</inherited>
+                <configuration>
+                    <schemaVersion>1.6</schemaVersion>
+                    <outputFormat>json</outputFormat>
+                    <outputName>import-spec-${project.version}-sbom-cyclonedx</outputName>
+                    <skipAttach>true</skipAttach>
+                    <includeTestScope>false</includeTestScope>
+                    <includeProvidedScope>false</includeProvidedScope>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>generate-sbom</id>
+                        <goals>
+                            <goal>makeAggregateBom</goal>
+                        </goals>
+                        <phase>package</phase>
                     </execution>
                 </executions>
             </plugin>
