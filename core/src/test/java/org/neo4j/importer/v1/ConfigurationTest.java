@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -48,6 +49,16 @@ class ConfigurationTest {
         var configuration = new Configuration(settings);
 
         boolean result = configuration.has(type, names.get(0), alternativeNames(names));
+
+        assertThat(result).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @MethodSource("keySet_cases")
+    void keySet_returns_all_setting_names(Map<String, Object> settings, Set<String> expected) {
+        var configuration = new Configuration(settings);
+
+        Set<String> result = configuration.keySet();
 
         assertThat(result).isEqualTo(expected);
     }
@@ -127,6 +138,14 @@ class ConfigurationTest {
                         List.of("a"),
                         false),
                 argumentSet("returns false for empty configuration", null, Object.class, List.of("a"), false));
+    }
+
+    private static Stream<Arguments> keySet_cases() {
+        return Stream.of(
+                argumentSet("returns all setting names", Map.of("a", 1, "b", "two"), Set.of("a", "b")),
+                argumentSet("returns setting names with null values", settingsWithNullValue(), Set.of("a")),
+                argumentSet("returns empty set for empty configuration", Map.of(), Set.of()),
+                argumentSet("returns empty set for null configuration", null, Set.of()));
     }
 
     private static Map<String, Object> settingsWithNullValue() {
