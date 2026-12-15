@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -47,6 +48,14 @@ public class Configuration implements Serializable {
     public <T> boolean has(Class<T> type, String name, String... alternativeNames) {
         return Stream.concat(Stream.of(name), Arrays.stream(alternativeNames))
                 .anyMatch(key -> get(type, key).isPresent());
+    }
+
+    /**
+     * Returns the names of all the settings held by this configuration.
+     * @return the set of setting names, or an empty set if this configuration holds no setting
+     */
+    public Set<String> keySet() {
+        return settings.keySet();
     }
 
     /**
