@@ -29,6 +29,8 @@ val MAVEN_DEFAULT_ARGS = buildString {
 val DEFAULT_JAVA_VERSION = JavaVersion.V_11
 val LTS_JAVA_VERSION = JavaVersion.V_21
 
+val MAVEN_VERSION = MavenBuildStep.MavenVersion.Bundled_3_9()
+
 const val NODE_DOCKER_IMAGE = "%ecr-registry-connectors%:node-24-latest"
 
 const val SEMGREP_DOCKER_IMAGE = "%ecr-registry-connectors%:semgrep-latest"
@@ -126,6 +128,7 @@ fun BuildSteps.runMaven(
   val maven =
       this.maven {
         localRepoScope = MavenBuildStep.RepositoryScope.MAVEN_DEFAULT
+        mavenVersion = MAVEN_VERSION
 
         dockerImagePlatform = MavenBuildStep.ImagePlatform.Linux
         dockerImage = javaVersion.dockerImage
