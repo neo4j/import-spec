@@ -17,46 +17,125 @@
 package org.neo4j.importer.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.jupiter.api.Test;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ConfigurationTest {
 
-    @Test
-    void returns_matching_element() {
-        Configuration configuration = new Configuration(Map.of("a", 1));
+    @ParameterizedTest
+    @MethodSource("get_cases")
+    void get_returns_setting_if_it_matches_type_and_name(
+            Map<String, Object> settings, Class<?> type, List<String> names, Optional<?> expected) {
+        var configuration = new Configuration(settings);
 
-        Optional<Integer> result = configuration.get(Integer.class, "a");
+        Optional<?> result = configuration.get(type, names.get(0), alternativeNames(names));
 
-        assertThat(result).contains(1);
+        assertThat(result).isEqualTo(expected);
     }
 
-    @Test
-    void returns_element_matching_alternative_name() {
-        Configuration configuration = new Configuration(Map.of("a", 1));
+    @ParameterizedTest
+    @MethodSource("has_cases")
+    void has_returns_true_if_setting_matches_type_and_name(
+            Map<String, Object> settings, Class<?> type, List<String> names, boolean expected) {
+        var configuration = new Configuration(settings);
 
-        Optional<Integer> result = configuration.get(Integer.class, "alpha", "α", "a");
+        boolean result = configuration.has(type, names.get(0), alternativeNames(names));
 
-        assertThat(result).contains(1);
+        assertThat(result).isEqualTo(expected);
     }
 
-    @Test
-    void does_not_return_element_if_no_names_match() {
-        Configuration configuration = new Configuration(Map.of("a", 1));
-
-        Optional<Integer> result = configuration.get(Integer.class, "alpha", "α", "β");
-
-        assertThat(result).isEmpty();
+    private static Stream<Arguments> get_cases() {
+        return Stream.of(
+                argumentSet("returns matching element", Map.of("a", 1), Integer.class, List.of("a"), Optional.of(1)),
+                argumentSet(
+                        "returns element matching alternative name",
+                        Map.of("a", 1),
+                        Integer.class,
+                        List.of("alpha", "α", "a"),
+                        Optional.of(1)),
+                argumentSet(
+                        "does not return element if no names match",
+                        Map.of("a", 1),
+                        Integer.class,
+                        List.of("alpha", "α", "β"),
+                        Optional.empty()),
+                argumentSet(
+                        "does not return element if type does not match",
+                        Map.of("a", 1),
+                        String.class,
+                        List.of("a"),
+                        Optional.empty()),
+                argumentSet(
+                        "returns first matching element among alternatives",
+                        Map.of("a", 1, "b", 2),
+                        Integer.class,
+                        List.of("missing", "b", "a"),
+                        Optional.of(2)),
+                argumentSet(
+                        "does not return element if setting value is null",
+                        settingsWithNullValue(),
+                        Object.class,
+                        List.of("a"),
+                        Optional.empty()),
+                argumentSet(
+                        "does not return element for empty configuration",
+                        null,
+                        Object.class,
+                        List.of("a"),
+                        Optional.empty()));
     }
 
-    @Test
-    void does_not_return_element_if_type_does_not_match() {
-        Configuration configuration = new Configuration(Map.of("a", 1));
+    private static Stream<Arguments> has_cases() {
+        return Stream.of(
+                argumentSet(
+                        "returns true for setting matching primary name",
+                        Map.of("a", 1),
+                        Integer.class,
+                        List.of("a"),
+                        true),
+                argumentSet(
+                        "returns true for setting matching alternative name",
+                        Map.of("a", 1),
+                        Integer.class,
+                        List.of("alpha", "α", "a"),
+                        true),
+                argumentSet(
+                        "returns false if no names match",
+                        Map.of("a", 1),
+                        Integer.class,
+                        List.of("alpha", "α", "β"),
+                        false),
+                argumentSet("returns false if type does not match", Map.of("a", 1), String.class, List.of("a"), false),
+                argumentSet(
+                        "returns true if primary name type does not match but alternative does",
+                        Map.of("a", 1, "b", "one"),
+                        String.class,
+                        List.of("a", "b"),
+                        true),
+                argumentSet(
+                        "returns false if setting value is null",
+                        settingsWithNullValue(),
+                        Object.class,
+                        List.of("a"),
+                        false),
+                argumentSet("returns false for empty configuration", null, Object.class, List.of("a"), false));
+    }
 
-        Optional<String> result = configuration.get(String.class, "a");
+    private static Map<String, Object> settingsWithNullValue() {
+        Map<String, Object> settings = new HashMap<>();
+        settings.put("a", null);
+        return settings;
+    }
 
-        assertThat(result).isEmpty();
+    private static String[] alternativeNames(List<String> names) {
+        return names.subList(1, names.size()).toArray(String[]::new);
     }
 }
