@@ -25,6 +25,7 @@ release:
         - ASSETS
     artifacts: false
     files: true
+    checksums: true
     changelog:
       formatted: ALWAYS
       preset: conventional-commits
@@ -41,6 +42,18 @@ release:
           - '[bot]'
           - GitHub
 
+checksum:
+  name: 'neo4j-import-spec-{{projectVersion}}-checksums.txt'
+  algorithms:
+    - SHA_256
+  files: true
+  artifacts: true
+  individual: true
+
+files:
+  globs:
+    - pattern: target/import-spec-*-sbom-cyclonedx.json
+
 assemble:
   active: ALWAYS
 
@@ -53,7 +66,7 @@ hooks:
         verbose: true
         shell: BASH
         run: |
-          ./mvnw --quiet --batch-mode clean deploy -DskipTests -DaltDeploymentRepository=default::file://{{basedir}}/target/maven-artifacts
+          ./mvnw --quiet --batch-mode clean deploy -DskipTests -pl '!examples/apache-beam,!examples/apache-spark,!examples/neo4j-admin,!examples/graph-type' -DaltDeploymentRepository=default::file://{{basedir}}/target/maven-artifacts
 
 signing:
   active: ALWAYS
