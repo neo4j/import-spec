@@ -29,6 +29,8 @@ val MAVEN_DEFAULT_ARGS = buildString {
 val DEFAULT_JAVA_VERSION = JavaVersion.V_11
 val LTS_JAVA_VERSION = JavaVersion.V_21
 
+val MAVEN_VERSION = MavenBuildStep.MavenVersion.Bundled_3_9()
+
 const val NODE_DOCKER_IMAGE = "%ecr-registry-connectors%:node-24-latest"
 
 const val SEMGREP_DOCKER_IMAGE = "%ecr-registry-connectors%:semgrep-latest"
@@ -57,6 +59,7 @@ enum class JavaVersion(val version: String, val dockerImage: String) {
   V_11(version = "11", dockerImage = "%ecr-registry-connectors%:jdk-11-latest"),
   V_17(version = "17", dockerImage = "%ecr-registry-connectors%:jdk-17-latest"),
   V_21(version = "21", dockerImage = "%ecr-registry-connectors%:jdk-21-latest"),
+  V_25(version = "25", dockerImage = "%ecr-registry-connectors%:jdk-25-latest"),
 }
 
 fun BuildFeatures.buildCache(javaVersion: JavaVersion) = buildCache {
@@ -126,6 +129,7 @@ fun BuildSteps.runMaven(
   val maven =
       this.maven {
         localRepoScope = MavenBuildStep.RepositoryScope.MAVEN_DEFAULT
+        mavenVersion = MAVEN_VERSION
 
         dockerImagePlatform = MavenBuildStep.ImagePlatform.Linux
         dockerImage = javaVersion.dockerImage
