@@ -41,7 +41,7 @@
         <url>https://github.com/neo4j/import-spec</url>
     </scm>
     <properties>
-        <beam.version>2.78.0</beam.version>
+        <beam.version>2.79.0</beam.version>
         <build-resources.version>2026.07.1</build-resources.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
         <jreleaser-maven-plugin.version>1.18.0</jreleaser-maven-plugin.version>
